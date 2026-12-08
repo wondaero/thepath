@@ -30,7 +30,7 @@ h2{font-size:17px;letter-spacing:-.035em}
 .muted,.hint{color:var(--muted)}
 .hint{font-size:13px}
 .buttons,.pills{flex-wrap:wrap}
-.btn{display:inline-flex;min-height:38px;align-items:center;justify-content:center;gap:7px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-weight:650;font-size:13px;white-space:nowrap}
+.btn{display:inline-flex;min-height:38px;align-items:center;justify-content:center;gap:7px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-weight:650;font-size:13px;white-space:nowrap;text-decoration:none}
 .btn:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
 .btn.accent{background:var(--tint);color:var(--primary);border-color:transparent}
 .btn.primary{background:var(--primary);color:white;border-color:transparent;padding-inline:17px;min-height:42px}
@@ -88,7 +88,7 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 <main class="wrap">
   <div class="hero">
     <div><h1>경로 기반 ZIP 생성기</h1><p class="muted">파일명으로 자동 매칭해 입력한 경로대로 ZIP을 만들어요.</p></div>
-    <div class="buttons flex flex-wrap"><button class="btn accent" id="sample" type="button">샘플 데이터 채우기</button><button class="btn" id="reset" type="button">초기화</button></div>
+    <div class="buttons flex flex-wrap"><a class="btn" href="./downloads/thepath-windows.exe" download>Windows 앱 다운로드 (x64)</a><button class="btn accent" id="sample" type="button">샘플 데이터 채우기</button><button class="btn" id="reset" type="button">초기화</button></div>
   </div>
   <div class="grid-layout">
     <section class="card" aria-labelledby="path-title">
@@ -124,6 +124,7 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
     </div>
   </section>
   <p id="feedback" class="hint" role="status"></p>
+  <p class="hint">절대 경로만 붙여넣어 실제 파일을 가져오려면 Windows 앱을 실행하세요. 브라우저에서는 파일이나 폴더를 선택해 추가할 수 있어요.</p>
 </main>
 <script>
 const byId = (id) => document.getElementById(id);

@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>thepath — 경로 기반 ZIP 생성기</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+:root{color-scheme:light;--bg:#f6f7fb;--surface:#fff;--field:#fafbfe;--ink:#192139;--muted:#59647a;--border:#e0e5ef;--primary:#4138cb;--primary-hover:#3027a9;--tint:#eeedff;--good:#126043;--good-bg:#e7f6ef;--warn:#834707;--warn-bg:#fff2d9;--neutral:#465371;--neutral-bg:#eaf0fb}
+[data-theme=dark]{color-scheme:dark;--bg:#101321;--surface:#181c2e;--field:#131728;--ink:#edf0fc;--muted:#aab4cf;--border:#323951;--primary:#8f87ff;--primary-hover:#a9a2ff;--tint:#2d295a;--good:#99e0bf;--good-bg:#1e3b35;--warn:#ffce82;--warn-bg:#45351f;--neutral:#c3d0ed;--neutral-bg:#2a344f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Malgun Gothic",sans-serif}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.5}
+button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.wrap{width:min(1120px,calc(100% - 40px));margin-inline:auto}
+.top{background:var(--surface);border-bottom:1px solid var(--border)}
+.top-inner,.actions,.card-title,.preview-top,.footer,.brand,.buttons,.pills{display:flex;align-items:center;gap:10px}
+.top-inner{min-height:67px;justify-content:space-between}
+.brand{font-size:21px;font-weight:800;letter-spacing:-.05em}
+.mark,.section-icon{display:grid;place-items:center;background:var(--tint);color:var(--primary);border-radius:10px;width:36px;height:36px}
+main{padding:40px 0 48px}
+.hero{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:25px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(27px,5vw,40px);letter-spacing:-.065em;line-height:1.2;margin-bottom:10px}
+h2{font-size:17px;letter-spacing:-.035em}
+.muted,.hint{color:var(--muted)}
+.hint{font-size:13px}
+.buttons,.pills{flex-wrap:wrap}
+.btn{display:inline-flex;min-height:38px;align-items:center;justify-content:center;gap:7px;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-weight:650;font-size:13px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.btn.accent{background:var(--tint);color:var(--primary);border-color:transparent}
+.btn.primary{background:var(--primary);color:white;border-color:transparent;padding-inline:17px;min-height:42px}
+[data-theme=dark] .btn.primary{color:#14112e}
+.btn.primary:hover:not(:disabled){background:var(--primary-hover);color:white}
+[data-theme=dark] .btn.primary:hover:not(:disabled){color:#14112e}
+.grid-layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:0 2px 6px #13183a08}
+.card-title{margin-bottom:16px}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.optional{font-weight:400;color:var(--muted);margin-left:4px}
+.field{display:block;width:100%;background:var(--field);border:1px solid var(--border);border-radius:8px;padding:9px 11px;color:var(--ink)}
+.field::placeholder{color:var(--muted);opacity:.8}
+textarea.field{resize:vertical;min-height:107px;font:13px/1.6 ui-monospace,Consolas,monospace;margin-bottom:12px}
+.drop{min-height:174px;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:6px;border:1px dashed var(--border);border-radius:10px;background:var(--field);padding:13px}
+.drop.active{border-color:var(--primary);background:var(--tint)}
+.drop .buttons{justify-content:center;margin-top:5px}
+.upload-summary{min-height:20px;margin-top:8px}
+.preview{margin-top:16px;padding:0;overflow:hidden}
+.preview-top,.footer{padding:16px 20px;justify-content:space-between;flex-wrap:wrap}
+.preview-top .card-title{margin:0}
+.pill{border-radius:20px;padding:3px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.good{background:var(--good-bg);color:var(--good)}
+.warn{background:var(--warn-bg);color:var(--warn)}
+.neutral{background:var(--neutral-bg);color:var(--neutral)}
+.table-scroll{overflow:auto;max-height:340px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}
+th,td{padding:10px 20px;border-top:1px solid var(--border);overflow-wrap:anywhere}
+th{background:var(--field);color:var(--muted);white-space:nowrap;position:sticky;top:0}
+td:first-child{width:128px}
+td:nth-child(2){width:27%}
+.path{font-family:ui-monospace,Consolas,monospace}
+.empty{text-align:center;padding:23px 16px;color:var(--muted)}
+.footer{border-top:1px solid var(--border);align-items:end}
+.download-name{width:min(330px,100%)}
+#feedback{min-height:20px;padding-top:9px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+@media(max-width:720px){.wrap{width:calc(100% - 28px)}main{padding-top:26px}.hero{align-items:start;flex-direction:column}.grid-layout{grid-template-columns:1fr}th,td{padding-inline:11px}.footer,.preview-top{padding-inline:14px}}
+</style>
+</head>
+<body>
+<svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="paths" viewBox="0 0 24 24"><path d="M8 5h12M8 12h12M8 19h12M4 5h.01M4 12h.01M4 19h.01"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.6 15.2A9 9 0 0 1 8.8 3.4 9 9 0 1 0 20.6 15.2z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+</svg>
+<header class="top"><div class="wrap top-inner flex items-center justify-between">
+  <div class="brand"><span class="mark"><svg aria-hidden="true"><use href="#folder"/></svg></span>thepath</div>
+  <button id="theme" class="btn" type="button"><svg aria-hidden="true"><use href="#moon"/></svg><span>다크 모드</span></button>
+</div></header>
+<main class="wrap">
+  <div class="hero">
+    <div><h1>경로 기반 ZIP 생성기</h1><p class="muted">파일명으로 자동 매칭해 입력한 경로대로 ZIP을 만들어요.</p></div>
+    <div class="buttons flex flex-wrap"><button class="btn accent" id="sample" type="button">샘플 데이터 채우기</button><button class="btn" id="reset" type="button">초기화</button></div>
+  </div>
+  <div class="grid-layout">
+    <section class="card" aria-labelledby="path-title">
+      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#paths"/></svg></span><h2 id="path-title">경로 목록</h2></div>
+      <label for="paths-input">파일 경로 <span class="optional">한 줄에 하나씩</span></label>
+      <textarea class="field" id="paths-input" spellcheck="false" placeholder="C:\program\pages\index.html&#10;C:\program\assets\style.css"></textarea>
+      <label for="base">기준 루트 경로 <span class="optional">선택 사항</span></label>
+      <input class="field" id="base" spellcheck="false" placeholder="예: C:\program\">
+    </section>
+    <section class="card" aria-labelledby="upload-title">
+      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#upload"/></svg></span><h2 id="upload-title">실제 파일 추가</h2></div>
+      <div class="drop" id="drop">
+        <strong>파일 또는 폴더를 여기에 놓으세요</strong>
+        <span class="hint">여러 파일을 한 번에 추가할 수 있어요.</span>
+        <div class="buttons"><button class="btn" id="pick-files" type="button">파일 선택</button><button class="btn" id="pick-folder" type="button">폴더 선택</button></div>
+      </div>
+      <input id="files" type="file" multiple hidden>
+      <input id="folder-input" type="file" multiple webkitdirectory hidden>
+      <p class="hint upload-summary" id="upload-summary" aria-live="polite">추가된 파일이 없어요.</p>
+    </section>
+  </div>
+  <section class="card preview" aria-labelledby="preview-title">
+    <div class="preview-top">
+      <div class="card-title"><h2 id="preview-title">매칭 미리보기</h2></div>
+      <div class="pills" aria-live="polite" id="counts"></div>
+    </div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="매칭 결과">
+      <table><thead><tr><th scope="col">상태</th><th scope="col">파일명</th><th scope="col">ZIP 내부 경로</th></tr></thead><tbody id="rows"></tbody></table>
+    </div>
+    <div class="footer">
+      <div class="download-name"><label for="zip-name">ZIP 파일명</label><input class="field" id="zip-name" spellcheck="false"></div>
+      <button id="download-button" type="button" class="btn primary"><svg aria-hidden="true"><use href="#download"/></svg><span>ZIP 다운로드</span></button>
+    </div>
+  </section>
+  <p id="feedback" class="hint" role="status"></p>
+</main>
+<script>
+const byId = (id) => document.getElementById(id);
+const pathsInput = byId('paths-input');
+const baseInput = byId('base');
+const zipName = byId('zip-name');
+const downloadButton = byId('download-button');
+const downloadLabel = downloadButton.querySelector('span');
+const feedback = byId('feedback');
+const drop = byId('drop');
+const media = matchMedia('(prefers-color-scheme: dark)');
+let themeOverride;
+let filesByName = new Map();
+let matches = [];
+let duplicateNames = 0;
+let reading = false;
+let compressing = false;
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const dark = theme === 'dark';
+  byId('theme').querySelector('span').textContent = dark ? '라이트 모드' : '다크 모드';
+  byId('theme').querySelector('use').setAttribute('href', dark ? '#sun' : '#moon');
+}
+setTheme(media.matches ? 'dark' : 'light');
+media.addEventListener('change', (event) => {
+  if (!themeOverride) setTheme(event.matches ? 'dark' : 'light');
+});
+byId('theme').addEventListener('click', () => {
+  themeOverride = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(themeOverride);
+});
+
+function defaultZipName(date = new Date()) {
+  const pad = (number) => String(number).padStart(2, '0');
+  return `deploy_${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}.zip`;
+}
+
+function parsePath(value) {
+  let path = value.trim();
+  if ((path.startsWith('"') && path.endsWith('"')) || (path.startsWith("'") && path.endsWith("'"))) {
+    path = path.slice(1, -1).trim();
+  }
+  const normal = path.replaceAll('\\', '/').normalize('NFC');
+  const drive = normal.match(/^[a-z]:(?=\/|$)/i)?.[0];
+  const root = drive ?? (normal.startsWith('//') ? '//' : normal.startsWith('/') ? '/' : '');
+  const segments = normal.slice(root.length).split('/').filter((part) => part && part !== '.');
+  if (segments.some((part) => part === '..' || /[\x00-\x1f\x7f:]/.test(part))) {
+    throw new Error('상위 폴더(..) 또는 사용할 수 없는 문자가 포함되어 있어요.');
+  }
+  return { root, segments, trailingSlash: normal.endsWith('/'), windows: Boolean(drive) || root === '//' };
+}
+
+function relativePath(path, base) {
+  if (!base) return path.segments;
+  const comparison = path.windows || base.windows ? (part) => part.toLowerCase() : (part) => part;
+  const inside = comparison(path.root) === comparison(base.root) &&
+    base.segments.every((part, index) => index < path.segments.length && comparison(part) === comparison(path.segments[index]));
+  if (!inside) throw new Error('기준 루트 경로 아래에 있는 파일만 포함할 수 있어요.');
+  return path.segments.slice(base.segments.length);
+}
+
+const statusStyles = {
+  matched: ['매칭 완료', 'good'],
+  missing: ['파일 누락', 'warn'],
+  extra: ['경로 없음', 'neutral'],
+  invalid: ['경로 오류', 'warn'],
+};
+
+function pill(status, count) {
+  const [label, color] = statusStyles[status];
+  const badge = document.createElement('span');
+  badge.className = `pill ${color}`;
+  badge.textContent = count === undefined ? label : `${label} ${count}`;
+  return badge;
+}
+
+function refresh() {
+  const results = [];
+  const listedNames = new Set();
+  const destinations = new Set();
+  let base;
+  let baseError;
+  try {
+    const parsed = parsePath(baseInput.value);
+    if (parsed.root || parsed.segments.length) base = parsed;
+  } catch (error) {
+    baseError = error;
+  }
+  for (const line of pathsInput.value.split(/\r\n|\r|\n/)) {
+    if (!line.trim()) continue;
+    let name = '—';
+    try {
+      const path = parsePath(line);
+      name = path.segments.at(-1) ?? name;
+      if (path.trailingSlash || !path.segments.length) throw new Error('파일까지 포함한 경로를 입력해 주세요.');
+      listedNames.add(name);
+      if (baseError) throw new Error('기준 루트 경로를 확인해 주세요.');
+      const parts = relativePath(path, base);
+      if (!parts.length) throw new Error('기준 루트와 파일 경로가 같아요.');
+      const destination = parts.join('/');
+      if (destinations.has(destination)) continue;
+      destinations.add(destination);
+      const file = filesByName.get(name);
+      results.push({ status: file ? 'matched' : 'missing', name, destination, file, parts });
+    } catch (error) {
+      results.push({ status: 'invalid', name, destination: line.trim(), detail: error.message });
+    }
+  }
+
+  const matchedPaths = new Set(results.filter((row) => row.status === 'matched').map((row) => row.destination));
+  for (const row of results) {
+    if (row.status !== 'matched') continue;
+    for (let depth = 1; depth < row.parts.length; depth++) {
+      if (matchedPaths.has(row.parts.slice(0, depth).join('/'))) {
+        row.status = 'invalid';
+        row.detail = '상위 경로가 다른 파일과 겹쳐요.';
+        break;
+      }
+    }
+  }
+
+  for (const [name] of filesByName) {
+    if (!listedNames.has(name)) results.push({ status: 'extra', name, destination: '—' });
+  }
+
+  matches = results.filter((row) => row.status === 'matched');
+  const counts = { matched: 0, missing: 0, extra: 0, invalid: 0 };
+  const body = document.createDocumentFragment();
+  for (const item of results) {
+    counts[item.status]++;
+    const row = document.createElement('tr');
+    row.insertCell().append(pill(item.status));
+    row.insertCell().textContent = item.name;
+    const destination = row.insertCell();
+    const pathText = document.createElement('span');
+    pathText.className = 'path';
+    pathText.textContent = item.destination;
+    destination.append(pathText);
+    if (item.detail) {
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = item.detail;
+      destination.append(hint);
+    }
+    body.append(row);
+  }
+  if (!results.length) {
+    const row = document.createElement('tr');
+    const cell = row.insertCell();
+    cell.colSpan = 3;
+    cell.className = 'empty';
+    cell.textContent = '경로를 입력하고 파일을 추가하면 매칭 결과가 표시돼요.';
+    body.append(row);
+  }
+  byId('rows').replaceChildren(body);
+  byId('counts').replaceChildren(...Object.keys(counts)
+    .filter((status) => status !== 'invalid' || counts.invalid)
+    .map((status) => pill(status, counts[status])));
+  byId('upload-summary').textContent = filesByName.size
+    ? `파일 ${filesByName.size}개 추가됨${duplicateNames ? ` · 이름이 같은 파일 ${duplicateNames}개는 먼저 추가한 파일을 사용해요.` : ''}`
+    : '추가된 파일이 없어요.';
+  baseInput.setAttribute('aria-invalid', String(Boolean(baseError)));
+  downloadButton.disabled = reading || compressing || !matches.length;
+}
+
+function addFiles(files) {
+  for (const file of files) {
+    const name = file.name.normalize('NFC');
+    if (filesByName.has(name)) {
+      duplicateNames++;
+      continue;
+    }
+    filesByName.set(name, file);
+  }
+  refresh();
+}
+
+function clearInputs() {
+  filesByName = new Map();
+  duplicateNames = 0;
+  pathsInput.value = '';
+  baseInput.value = '';
+  zipName.value = defaultZipName();
+  feedback.textContent = '';
+  refresh();
+}
+
+for (const [button, input] of [['pick-files', 'files'], ['pick-folder', 'folder-input']]) {
+  byId(button).addEventListener('click', () => byId(input).click());
+  byId(input).addEventListener('change', (event) => {
+    feedback.textContent = '';
+    addFiles(event.target.files);
+    event.target.value = '';
+  });
+}
+
+let dragDepth = 0;
+drop.addEventListener('dragenter', (event) => {
+  event.preventDefault();
+  dragDepth++;
+  drop.classList.add('active');
+});
+drop.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) drop.classList.remove('active');
+});
+window.addEventListener('dragover', (event) => event.preventDefault());
+window.addEventListener('drop', (event) => event.preventDefault());
+
+async function* filesFromEntry(entry) {
+  if (entry.isFile) {
+    yield await new Promise((resolve, reject) => entry.file(resolve, reject));
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    while (true) {
+      const entries = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!entries.length) return;
+      for (const child of entries) yield* filesFromEntry(child);
+    }
+  }
+}
+
+drop.addEventListener('drop', async (event) => {
+  event.preventDefault();
+  dragDepth = 0;
+  drop.classList.remove('active');
+  if (reading) return;
+  const transfer = event.dataTransfer;
+  const items = Array.from(transfer.items ?? []).filter((item) => item.kind === 'file');
+  const sources = items.map((item) => item.webkitGetAsEntry?.() ?? item.getAsFile());
+  const fallback = Array.from(transfer.files);
+  reading = true;
+  byId('reset').disabled = true;
+  byId('sample').disabled = true;
+  refresh();
+  feedback.textContent = '파일을 읽는 중이에요.';
+  const collected = [];
+  let failures = 0;
+  try {
+    for (const source of sources.some(Boolean) ? sources : fallback) {
+      try {
+        if (source instanceof File) collected.push(source);
+        else if (source) {
+          for await (const file of filesFromEntry(source)) collected.push(file);
+        }
+      } catch {
+        failures++;
+      }
+    }
+  } finally {
+    reading = false;
+    byId('reset').disabled = false;
+    byId('sample').disabled = false;
+    addFiles(collected);
+    feedback.textContent = failures || !collected.length
+      ? '읽을 수 있는 파일을 확인해 주세요. 폴더 선택 버튼으로 다시 추가할 수 있어요.'
+      : '';
+  }
+});
+
+pathsInput.addEventListener('input', refresh);
+baseInput.addEventListener('input', refresh);
+byId('reset').addEventListener('click', clearInputs);
+byId('sample').addEventListener('click', () => {
+  clearInputs();
+  baseInput.value = 'C:\\program\\';
+  pathsInput.value = [
+    '"C:\\program\\a\\index.html"',
+    'C:/program/b/index.html',
+    'C:/program/assets/style.css',
+    'C:/program/assets/logo.svg',
+  ].join('\n');
+  addFiles([
+    new File(['<!doctype html>\n<html lang="ko"><meta charset="utf-8"><title>샘플</title><h1>샘플 페이지</h1></html>\n'], 'index.html'),
+    new File(['body { color: #4138cb; }\n'], 'style.css'),
+    new File(['ZIP에 포함되지 않는 샘플 파일이에요.\n'], 'notes.txt'),
+  ]);
+});
+
+downloadButton.addEventListener('click', async () => {
+  if (compressing || reading || !matches.length) return;
+  if (typeof window.JSZip !== 'function') {
+    feedback.textContent = 'ZIP 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 페이지를 새로고침해 주세요.';
+    return;
+  }
+  const selected = matches;
+  const safeName = zipName.value.trim().replace(/[<>:"/\\|?*\x00-\x1f\x7f]/g, '_');
+  const filename = !safeName || /^\.+$/.test(safeName) ? defaultZipName()
+    : /\.zip$/i.test(safeName) ? safeName : `${safeName}.zip`;
+  compressing = true;
+  refresh();
+  try {
+    const zip = new window.JSZip();
+    const dataByFile = new Map();
+    for (const { file, destination } of selected) {
+      if (!dataByFile.has(file)) dataByFile.set(file, await file.arrayBuffer());
+      zip.file(destination, dataByFile.get(file));
+    }
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }, ({ percent }) => {
+      downloadLabel.textContent = `압축 중 ${Math.floor(percent)}%`;
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    feedback.textContent = `파일 ${selected.length}개가 담긴 ZIP 다운로드를 시작했어요.`;
+  } catch {
+    feedback.textContent = 'ZIP을 만들지 못했어요. 파일을 다시 추가하거나 한 번에 압축할 파일 수를 줄여 주세요.';
+  } finally {
+    compressing = false;
+    downloadLabel.textContent = 'ZIP 다운로드';
+    refresh();
+  }
+});
+
+clearInputs();
+</script>
+</body>
+</html>

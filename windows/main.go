@@ -3,24 +3,18 @@ package main
 
 import (
 	"archive/zip"
-	"bufio"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
-	"time"
 )
 
 type fileEntry struct {
 	source string
 	target string
-}
-
-func readLine(input *bufio.Reader) (string, error) {
-	line, err := input.ReadString('\n')
-	return strings.TrimSpace(line), err
 }
 
 func unquote(path string) string {
@@ -120,135 +114,92 @@ func writeArchive(destination string, entries []fileEntry) (result error) {
 	return file.Close()
 }
 
-func run(input *bufio.Reader, output io.Writer) error {
-	fmt.Fprintln(output, "thepath | Windows ZIP 생성기")
-	fmt.Fprintln(output, "파일의 전체 경로를 한 줄에 하나씩 붙여넣고 마지막에 빈 줄에서 Enter를 누르세요.")
-	var sources []string
-	for {
-		line, err := readLine(input)
-		if line != "" {
-			sources = append(sources, line)
-		}
-		if err != nil && !errors.Is(err, io.EOF) {
-			return err
-		}
-		if line == "" || err != nil {
-			break
-		}
-	}
-	if len(sources) == 0 {
-		return errors.New("입력된 파일 경로가 없어요")
-	}
+type importResult struct {
+	source string
+	err    error
+}
 
-	var base string
-	for {
-		fmt.Fprint(output, "\nZIP 기준 폴더 (선택 사항, 건너뛰려면 Enter): ")
-		line, err := readLine(input)
-		if err != nil && !errors.Is(err, io.EOF) {
-			return err
-		}
-		if line == "" {
-			break
-		}
-		base, err = absolutePath(line)
-		if err == nil {
-			break
-		}
-		fmt.Fprintln(output, err)
+func importFile(line string) importResult {
+	source, err := absolutePath(strings.TrimSpace(line))
+	if err != nil {
+		return importResult{line, err}
 	}
+	return importResult{source, checkFile(source)}
+}
 
+func importFolder(root string) []importResult {
+	var results []importResult
+	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			results = append(results, importResult{path, err})
+		} else if !entry.IsDir() && entry.Type().IsRegular() {
+			results = append(results, importFile(path))
+		}
+		return nil
+	})
+	return results
+}
+
+func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 	var entries []fileEntry
-	seen := make(map[string]string)
+	var issues []string
+	var base string
+	if text := strings.TrimSpace(baseText); text != "" {
+		var err error
+		base, err = absolutePath(text)
+		if err != nil {
+			return nil, []string{fmt.Sprintf("기준 경로 오류 | %v", err)}
+		}
+	}
+	occupied := make(map[string]bool)
 	folders := make(map[string]bool)
-	fmt.Fprintln(output, "\n파일 확인 결과")
-	for _, line := range sources {
-		source, err := absolutePath(line)
-		if err != nil {
-			fmt.Fprintf(output, "  경로 오류 | %s (%v)\n", line, err)
+	for _, file := range files {
+		if file.err != nil {
+			issues = append(issues, fmt.Sprintf("읽기 실패 | %s (%v)", file.source, file.err))
 			continue
 		}
-		target, err := zipPath(source, base)
+		target, err := zipPath(file.source, base)
 		if err != nil {
-			fmt.Fprintf(output, "  경로 오류 | %s (%v)\n", source, err)
-			continue
-		}
-		if err := checkFile(source); err != nil {
-			fmt.Fprintf(output, "  읽기 실패 | %s (%v)\n", source, err)
+			issues = append(issues, fmt.Sprintf("경로 오류 | %s (%v)", file.source, err))
 			continue
 		}
 		key := strings.ToLower(target)
-		if previous, exists := seen[key]; exists {
-			if !strings.EqualFold(previous, source) {
-				fmt.Fprintf(output, "  경로 중복 | %s → %s\n", source, target)
-			}
-			continue
-		}
-		parents := strings.Split(key, "/")
-		conflict := folders[key]
-		for depth := 1; depth < len(parents); depth++ {
-			_, parentIsFile := seen[strings.Join(parents[:depth], "/")]
-			conflict = conflict || parentIsFile
+		parts := strings.Split(key, "/")
+		conflict := occupied[key] || folders[key]
+		for depth := 1; depth < len(parts); depth++ {
+			conflict = conflict || occupied[strings.Join(parts[:depth], "/")]
 		}
 		if conflict {
-			fmt.Fprintf(output, "  ZIP 경로 충돌 | %s → %s\n", source, target)
+			issues = append(issues, fmt.Sprintf("ZIP 경로 충돌 | %s → %s", file.source, target))
 			continue
 		}
-		for depth := 1; depth < len(parents); depth++ {
-			folders[strings.Join(parents[:depth], "/")] = true
+		for depth := 1; depth < len(parts); depth++ {
+			folders[strings.Join(parts[:depth], "/")] = true
 		}
-		seen[key] = source
-		entries = append(entries, fileEntry{source: source, target: target})
-		fmt.Fprintf(output, "  추가 가능 | %s → %s\n", source, target)
+		occupied[key] = true
+		entries = append(entries, fileEntry{file.source, target})
 	}
-	if len(entries) == 0 {
-		return errors.New("압축할 수 있는 파일이 없어요")
-	}
-
-	folder, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		downloads := filepath.Join(home, "Downloads")
-		if info, err := os.Stat(downloads); err == nil && info.IsDir() {
-			folder = downloads
-		}
-	}
-	defaultName := filepath.Join(folder, "deploy_"+time.Now().Format("20060102_150405")+".zip")
-	fmt.Fprintf(output, "\n저장 경로를 입력하거나 Enter로 기본 위치에 저장하세요.\n기본 위치: %s\n저장 경로 (취소: /취소): ", defaultName)
-	line, err := readLine(input)
-	if err != nil {
-		return err
-	}
-	if line == "/취소" {
-		return nil
-	}
-	destination := defaultName
-	if line != "" {
-		destination = unquote(line)
-		if filepath.VolumeName(destination) == "" && filepath.Base(destination) == destination {
-			destination = filepath.Join(folder, destination)
-		}
-		destination, err = absolutePath(destination)
-		if err != nil {
-			return err
-		}
-		if !strings.EqualFold(filepath.Ext(destination), ".zip") {
-			destination += ".zip"
-		}
-	}
-	if err := writeArchive(destination, entries); err != nil {
-		return err
-	}
-	fmt.Fprintf(output, "\n파일 %d개를 압축했어요.\n%s\n", len(entries), destination)
-	return nil
+	sort.Slice(entries, func(i, j int) bool {
+		return entries[i].target < entries[j].target
+	})
+	return entries, issues
 }
 
-func main() {
-	input := bufio.NewReader(os.Stdin)
-	if err := run(input, os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, "\n", err)
+func renderTree(entries []fileEntry) []string {
+	var lines []string
+	var last []string
+	for _, entry := range entries {
+		parts := strings.Split(entry.target, "/")
+		dirs := parts[:len(parts)-1]
+		shared := 0
+		for shared < len(dirs) && shared < len(last) && dirs[shared] == last[shared] {
+			shared++
+		}
+		for i := shared; i < len(dirs); i++ {
+			lines = append(lines, strings.Repeat("    ", i)+dirs[i]+"/")
+		}
+		lines = append(lines, strings.Repeat("    ", len(dirs))+parts[len(parts)-1])
+		last = dirs
 	}
-	fmt.Print("\n종료하려면 Enter를 누르세요.")
-	input.ReadString('\n')
+	return lines
 }

@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>thepath — 경로 기반 ZIP 생성기</title>
+<!-- 웹 ZIP 도구 재개 시 다음 CDN 스크립트를 활성화하세요.
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+-->
 <style>
 :root{color-scheme:light;--bg:#f6f7fb;--surface:#fff;--field:#fafbfe;--ink:#192139;--muted:#59647a;--border:#e0e5ef;--primary:#4138cb;--primary-hover:#3027a9;--tint:#eeedff;--good:#126043;--good-bg:#e7f6ef;--warn:#834707;--warn-bg:#fff2d9;--neutral:#465371;--neutral-bg:#eaf0fb}
 [data-theme=dark]{color-scheme:dark;--bg:#101321;--surface:#181c2e;--field:#131728;--ink:#edf0fc;--muted:#aab4cf;--border:#323951;--primary:#8f87ff;--primary-hover:#a9a2ff;--tint:#2d295a;--good:#99e0bf;--good-bg:#1e3b35;--warn:#ffce82;--warn-bg:#45351f;--neutral:#c3d0ed;--neutral-bg:#2a344f}
@@ -81,6 +83,24 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 <symbol id="moon" viewBox="0 0 24 24"><path d="M20.6 15.2A9 9 0 0 1 8.8 3.4 9 9 0 1 0 20.6 15.2z"/></symbol>
 <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
 </svg>
+<header class="top">
+  <div class="wrap top-inner"><div class="brand"><span class="mark"><svg aria-hidden="true"><use href="#folder"/></svg></span>thepath</div></div>
+</header>
+<main class="wrap">
+  <h1>Windows ZIP 생성기</h1>
+  <p class="muted">파일 경로를 붙여넣거나 파일·폴더를 선택해 ZIP을 만드는 Windows 앱입니다.</p>
+  <section class="card" aria-labelledby="windows-title" style="max-width: 640px; margin-top: 24px">
+    <h2 id="windows-title">Windows용 thepath</h2>
+    <p class="hint" style="margin-top: 6px">Windows 10·11 (x64)에서 설치 없이 실행할 수 있어요.</p>
+    <ol style="margin: 16px 0; padding-left: 24px">
+      <li>아래 버튼으로 실행 파일을 받아 열어요.</li>
+      <li>전체 경로를 한 줄에 하나씩 붙여넣고 <strong>입력 경로 가져오기</strong>를 누르거나, 파일·폴더를 직접 선택해요.</li>
+      <li>필요하면 기준 경로를 입력하고, 미리보기에서 ZIP 구조를 확인한 뒤 <strong>ZIP 저장</strong>을 눌러요.</li>
+    </ol>
+    <a class="btn primary" href="./downloads/thepath-windows.exe" download><svg aria-hidden="true"><use href="#download"/></svg>Windows 앱 다운로드 (x64)</a>
+  </section>
+</main>
+<!-- 웹 ZIP 도구 재개 시 아래 화면과 스크립트를 활성화하고 위 다운로드 화면을 조정하세요.
 <header class="top"><div class="wrap top-inner flex items-center justify-between">
   <div class="brand"><span class="mark"><svg aria-hidden="true"><use href="#folder"/></svg></span>thepath</div>
   <button id="theme" class="btn" type="button"><svg aria-hidden="true"><use href="#moon"/></svg><span>다크 모드</span></button>
@@ -447,5 +467,6 @@ downloadButton.addEventListener('click', async () => {
 
 clearInputs();
 </script>
+-->
 </body>
 </html>

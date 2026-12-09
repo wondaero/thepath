@@ -5,10 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>thepath — 경로 기반 ZIP 생성기</title>
-<!-- 웹 ZIP 도구 재개 시 다음 CDN 스크립트를 활성화하세요.
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
--->
 <style>
 :root{color-scheme:light;--bg:#f6f7fb;--surface:#fff;--field:#fafbfe;--ink:#192139;--muted:#59647a;--border:#e0e5ef;--primary:#4138cb;--primary-hover:#3027a9;--tint:#eeedff;--good:#126043;--good-bg:#e7f6ef;--warn:#834707;--warn-bg:#fff2d9;--neutral:#465371;--neutral-bg:#eaf0fb}
 [data-theme=dark]{color-scheme:dark;--bg:#101321;--surface:#181c2e;--field:#131728;--ink:#edf0fc;--muted:#aab4cf;--border:#323951;--primary:#8f87ff;--primary-hover:#a9a2ff;--tint:#2d295a;--good:#99e0bf;--good-bg:#1e3b35;--warn:#ffce82;--warn-bg:#45351f;--neutral:#c3d0ed;--neutral-bg:#2a344f}
@@ -50,6 +48,7 @@ textarea.field{resize:vertical;min-height:107px;font:13px/1.6 ui-monospace,Conso
 .drop{min-height:174px;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:6px;border:1px dashed var(--border);border-radius:10px;background:var(--field);padding:13px}
 .drop.active{border-color:var(--primary);background:var(--tint)}
 .drop .buttons{justify-content:center;margin-top:5px}
+#folder-settings,.drop{margin-top:10px}
 .upload-summary{min-height:20px;margin-top:8px}
 .preview{margin-top:16px;padding:0;overflow:hidden}
 .preview-top,.footer{padding:16px 20px;justify-content:space-between;flex-wrap:wrap}
@@ -83,43 +82,36 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 <symbol id="moon" viewBox="0 0 24 24"><path d="M20.6 15.2A9 9 0 0 1 8.8 3.4 9 9 0 1 0 20.6 15.2z"/></symbol>
 <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
 </svg>
-<header class="top">
-  <div class="wrap top-inner"><div class="brand"><span class="mark"><svg aria-hidden="true"><use href="#folder"/></svg></span>thepath</div></div>
-</header>
-<main class="wrap">
-  <h1>Windows ZIP 생성기</h1>
-  <p class="muted">파일 경로를 붙여넣거나 파일·폴더를 선택해 ZIP을 만드는 Windows 앱입니다.</p>
-  <section class="card" aria-labelledby="windows-title" style="max-width: 640px; margin-top: 24px">
-    <h2 id="windows-title">Windows용 thepath</h2>
-    <p class="hint" style="margin-top: 6px">Windows 10·11 (x64)에서 설치 없이 실행할 수 있어요.</p>
-    <ol style="margin: 16px 0; padding-left: 24px">
-      <li>아래 버튼으로 실행 파일을 받아 열어요.</li>
-      <li>전체 경로를 한 줄에 하나씩 붙여넣고 <strong>입력 경로 가져오기</strong>를 누르거나, 파일·폴더를 직접 선택해요.</li>
-      <li>필요하면 기준 경로를 입력하고, 미리보기에서 ZIP 구조를 확인한 뒤 <strong>ZIP 저장</strong>을 눌러요.</li>
-    </ol>
-    <a class="btn primary" href="./downloads/thepath-windows.exe" download><svg aria-hidden="true"><use href="#download"/></svg>Windows 앱 다운로드 (x64)</a>
-  </section>
-</main>
-<!-- 웹 ZIP 도구 재개 시 아래 화면과 스크립트를 활성화하고 위 다운로드 화면을 조정하세요.
 <header class="top"><div class="wrap top-inner flex items-center justify-between">
   <div class="brand"><span class="mark"><svg aria-hidden="true"><use href="#folder"/></svg></span>thepath</div>
   <button id="theme" class="btn" type="button"><svg aria-hidden="true"><use href="#moon"/></svg><span>다크 모드</span></button>
 </div></header>
 <main class="wrap">
   <div class="hero">
-    <div><h1>경로 기반 ZIP 생성기</h1><p class="muted">파일명으로 자동 매칭해 입력한 경로대로 ZIP을 만들어요.</p></div>
-    <div class="buttons flex flex-wrap"><a class="btn" href="./downloads/thepath-windows.exe" download>Windows 앱 다운로드 (x64)</a><button class="btn accent" id="sample" type="button">샘플 데이터 채우기</button><button class="btn" id="reset" type="button">초기화</button></div>
+    <div><h1>경로 기반 ZIP 생성기</h1><p class="muted">경로를 붙여넣거나 파일을 직접 추가해 ZIP을 만들어요.</p></div>
+    <div class="buttons flex flex-wrap"><button class="btn accent" id="sample" type="button">샘플 데이터 채우기</button><button class="btn" id="reset" type="button">초기화</button></div>
   </div>
   <div class="grid-layout">
     <section class="card" aria-labelledby="path-title">
       <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#paths"/></svg></span><h2 id="path-title">경로 목록</h2></div>
       <label for="paths-input">파일 경로 <span class="optional">한 줄에 하나씩</span></label>
       <textarea class="field" id="paths-input" spellcheck="false" placeholder="C:\program\pages\index.html&#10;C:\program\assets\style.css"></textarea>
-      <label for="base">기준 루트 경로 <span class="optional">선택 사항</span></label>
+      <label for="base">ZIP에서 뺄 상위 경로 <span class="optional">선택 사항</span></label>
       <input class="field" id="base" spellcheck="false" placeholder="예: C:\program\">
     </section>
     <section class="card" aria-labelledby="upload-title">
       <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#upload"/></svg></span><h2 id="upload-title">실제 파일 추가</h2></div>
+      <div class="buttons">
+        <button class="btn accent" id="connect-folder" type="button">기준 폴더 연결</button>
+        <button class="btn" id="grant-folder" type="button" hidden>권한 다시 허용</button>
+        <button class="btn" id="forget-folder" type="button" hidden>연결 해제</button>
+      </div>
+      <p id="folder-status" class="hint upload-summary" aria-live="polite"></p>
+      <div id="folder-settings" hidden>
+        <label for="folder-path">연결한 폴더의 전체 경로 <span class="optional">절대 경로를 붙여넣을 때</span></label>
+        <input class="field" id="folder-path" spellcheck="false" placeholder="예: C:\program" aria-describedby="folder-help">
+        <p class="hint" id="folder-help">폴더의 전체 경로를 한 번 입력하세요. 연결 폴더 기준의 상대 경로도 사용할 수 있어요.</p>
+      </div>
       <div class="drop" id="drop">
         <strong>파일 또는 폴더를 여기에 놓으세요</strong>
         <span class="hint">여러 파일을 한 번에 추가할 수 있어요.</span>
@@ -144,7 +136,7 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
     </div>
   </section>
   <p id="feedback" class="hint" role="status"></p>
-  <p class="hint">절대 경로만 붙여넣어 실제 파일을 가져오려면 Windows 앱을 실행하세요. 브라우저에서는 파일이나 폴더를 선택해 추가할 수 있어요.</p>
+
 </main>
 <script>
 const byId = (id) => document.getElementById(id);
@@ -158,6 +150,17 @@ const drop = byId('drop');
 const media = matchMedia('(prefers-color-scheme: dark)');
 let themeOverride;
 let filesByName = new Map();
+let manualPaths = new Map();
+let linkedFolder = null;
+let folderPermission = 'prompt';
+let linkedFiles = new Map();
+let lookupVersion = 0;
+let lookupTimer;
+let lookingUp = false;
+let sampleMode = false;
+const folderPath = byId('folder-path');
+const folderStatus = byId('folder-status');
+const folderSupported = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
 let matches = [];
 let duplicateNames = 0;
 let reading = false;
@@ -183,12 +186,13 @@ function defaultZipName(date = new Date()) {
   return `deploy_${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}.zip`;
 }
 
-function parsePath(value) {
+function parsePath(value, normalize = true) {
   let path = value.trim();
   if ((path.startsWith('"') && path.endsWith('"')) || (path.startsWith("'") && path.endsWith("'"))) {
     path = path.slice(1, -1).trim();
   }
-  const normal = path.replaceAll('\\', '/').normalize('NFC');
+  const slashPath = path.replaceAll('\\', '/');
+  const normal = normalize ? slashPath.normalize('NFC') : slashPath;
   const drive = normal.match(/^[a-z]:(?=\/|$)/i)?.[0];
   const root = drive ?? (normal.startsWith('//') ? '//' : normal.startsWith('/') ? '/' : '');
   const segments = normal.slice(root.length).split('/').filter((part) => part && part !== '.');
@@ -226,6 +230,11 @@ function refresh() {
   const results = [];
   const listedNames = new Set();
   const destinations = new Set();
+  const folderCandidates = new Map();
+  for (const file of manualPaths.values()) {
+    const name = file.name.normalize('NFC');
+    folderCandidates.set(name, folderCandidates.has(name) ? null : file);
+  }
   let base;
   let baseError;
   try {
@@ -248,10 +257,26 @@ function refresh() {
       const destination = parts.join('/');
       if (destinations.has(destination)) continue;
       destinations.add(destination);
-      const file = filesByName.get(name);
-      results.push({ status: file ? 'matched' : 'missing', name, destination, file, parts });
+      const found = linkedFiles.get(line);
+      const file = found?.file ?? manualPaths.get(destination) ?? manualPaths.get(path.segments.join('/'))
+        ?? (found ? undefined : filesByName.get(name) ?? folderCandidates.get(name));
+      results.push({ status: file ? 'matched' : 'missing', name, destination, file, parts, detail: file ? '' : found?.detail });
     } catch (error) {
       results.push({ status: 'invalid', name, destination: line.trim(), detail: error.message });
+    }
+  }
+
+  if (!pathsInput.value.trim()) {
+    for (const [path, file] of [...manualPaths, ...filesByName]) {
+      try {
+        if (baseError) throw baseError;
+        const parsed = parsePath(path);
+        const parts = relativePath(parsed, base);
+        if (!parts.length) throw new Error('기준 경로 아래에 파일이 없어요.');
+        results.push({ status: 'matched', name: file.name, destination: parts.join('/'), file, parts });
+      } catch (error) {
+        results.push({ status: 'invalid', name: file.name, destination: path, detail: error.message });
+      }
     }
   }
 
@@ -268,7 +293,7 @@ function refresh() {
   }
 
   for (const [name] of filesByName) {
-    if (!listedNames.has(name)) results.push({ status: 'extra', name, destination: '—' });
+    if (pathsInput.value.trim() && !listedNames.has(name)) results.push({ status: 'extra', name, destination: '—' });
   }
 
   matches = results.filter((row) => row.status === 'matched');
@@ -304,15 +329,22 @@ function refresh() {
   byId('counts').replaceChildren(...Object.keys(counts)
     .filter((status) => status !== 'invalid' || counts.invalid)
     .map((status) => pill(status, counts[status])));
-  byId('upload-summary').textContent = filesByName.size
-    ? `파일 ${filesByName.size}개 추가됨${duplicateNames ? ` · 이름이 같은 파일 ${duplicateNames}개는 먼저 추가한 파일을 사용해요.` : ''}`
+  const manualCount = filesByName.size + manualPaths.size;
+  byId('upload-summary').textContent = manualCount
+    ? `파일 ${manualCount}개 직접 추가됨${duplicateNames ? ` · 이름이 같은 파일 ${duplicateNames}개는 먼저 추가한 파일을 사용해요.` : ''}`
     : '추가된 파일이 없어요.';
   baseInput.setAttribute('aria-invalid', String(Boolean(baseError)));
-  downloadButton.disabled = reading || compressing || !matches.length;
+  downloadButton.disabled = reading || lookingUp || compressing || !matches.length;
 }
 
 function addFiles(files) {
-  for (const file of files) {
+  for (const item of files) {
+    const file = item.file ?? item;
+    const path = item.path || file.webkitRelativePath;
+    if (path) {
+      manualPaths.set(path.normalize('NFC'), file);
+      continue;
+    }
     const name = file.name.normalize('NFC');
     if (filesByName.has(name)) {
       duplicateNames++;
@@ -324,13 +356,15 @@ function addFiles(files) {
 }
 
 function clearInputs() {
+  sampleMode = false;
   filesByName = new Map();
+  manualPaths = new Map();
   duplicateNames = 0;
   pathsInput.value = '';
   baseInput.value = '';
   zipName.value = defaultZipName();
   feedback.textContent = '';
-  refresh();
+  scheduleLookup();
 }
 
 for (const [button, input] of [['pick-files', 'files'], ['pick-folder', 'folder-input']]) {
@@ -355,15 +389,16 @@ drop.addEventListener('dragleave', () => {
 window.addEventListener('dragover', (event) => event.preventDefault());
 window.addEventListener('drop', (event) => event.preventDefault());
 
-async function* filesFromEntry(entry) {
+async function* filesFromEntry(entry, parent = '') {
   if (entry.isFile) {
-    yield await new Promise((resolve, reject) => entry.file(resolve, reject));
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    yield { file, path: parent ? parent + entry.name : '' };
   } else if (entry.isDirectory) {
     const reader = entry.createReader();
     while (true) {
       const entries = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
       if (!entries.length) return;
-      for (const child of entries) yield* filesFromEntry(child);
+      for (const child of entries) yield* filesFromEntry(child, parent + entry.name + '/');
     }
   }
 }
@@ -406,11 +441,181 @@ drop.addEventListener('drop', async (event) => {
   }
 });
 
-pathsInput.addEventListener('input', refresh);
+async function folderStorage(mode, operate) {
+  const db = await new Promise((resolve, reject) => {
+    const open = indexedDB.open('thepath', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('folders');
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction('folders', mode);
+      const request = operate(transaction.objectStore('folders'));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function rememberFolder() {
+  const record = { handle: linkedFolder, path: folderPath.value };
+  try {
+    await folderStorage('readwrite', (store) => record.handle
+      ? store.put(record, 'active') : store.delete('active'));
+  } catch {
+    feedback.textContent = '폴더 연결 설정을 저장하지 못했어요. 새로 열면 폴더를 다시 연결해 주세요.';
+  }
+}
+
+function updateFolderStatus() {
+  byId('connect-folder').hidden = !folderSupported;
+  byId('grant-folder').hidden = !linkedFolder || folderPermission === 'granted';
+  byId('forget-folder').hidden = !linkedFolder;
+  byId('folder-settings').hidden = !linkedFolder;
+  if (!folderSupported) {
+    folderStatus.textContent = '자동 가져오기는 Chrome·Edge의 localhost 또는 HTTPS에서 사용할 수 있어요.';
+  } else if (!linkedFolder) {
+    folderStatus.textContent = '폴더를 한 번 연결하면 경로에 해당하는 파일을 자동으로 찾아요.';
+  } else if (folderPermission !== 'granted') {
+    folderStatus.textContent = linkedFolder.name + ' 폴더를 읽으려면 권한을 다시 허용해 주세요.';
+  } else {
+    folderStatus.textContent = linkedFolder.name + ' 폴더 연결됨';
+  }
+}
+
+function scheduleLookup() {
+  clearTimeout(lookupTimer);
+  const version = ++lookupVersion;
+  linkedFiles = new Map();
+  lookingUp = Boolean(!sampleMode && linkedFolder && folderPermission === 'granted' && pathsInput.value.trim());
+  updateFolderStatus();
+  refresh();
+  if (!lookingUp) return;
+  folderStatus.textContent = linkedFolder.name + ' 폴더에서 파일을 찾는 중이에요.';
+  lookupTimer = setTimeout(async () => {
+    const results = new Map();
+    const handle = linkedFolder;
+    const lines = new Set(pathsInput.value.split(/\r\n|\r|\n/).filter((line) => line.trim()));
+    for (const line of lines) {
+      if (version !== lookupVersion) return;
+      try {
+        const path = parsePath(line, false);
+        if (path.trailingSlash || !path.segments.length) continue;
+        let parts = path.segments;
+        if (path.root) {
+          const base = parsePath(folderPath.value, false);
+          if (!base.root) throw new Error('연결한 폴더의 전체 경로를 입력해 주세요.');
+          const sameName = base.windows
+            ? base.segments.at(-1)?.toLowerCase() === handle.name.toLowerCase()
+            : base.segments.at(-1) === handle.name;
+          if (!sameName) throw new Error('입력한 전체 경로의 마지막 폴더명이 연결한 폴더명과 달라요.');
+          parts = relativePath(path, base);
+        }
+        if (!parts.length) throw new Error('폴더 대신 파일까지 포함한 경로를 입력해 주세요.');
+        let directory = handle;
+        for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
+        const file = await (await directory.getFileHandle(parts.at(-1))).getFile();
+        results.set(line, { file });
+      } catch (error) {
+        results.set(line, {
+          detail: error.name === 'NotFoundError' || error.name === 'TypeMismatchError'
+            ? '연결한 폴더 안에서 이 경로의 파일을 찾지 못했어요.'
+            : error.name === 'NotAllowedError' || error.name === 'SecurityError'
+              ? '폴더의 읽기 권한을 확인해 주세요.' : error.message,
+        });
+      }
+    }
+    if (version !== lookupVersion) return;
+    linkedFiles = results;
+    lookingUp = false;
+    updateFolderStatus();
+    refresh();
+  }, 180);
+}
+
+async function restoreFolder() {
+  updateFolderStatus();
+  if (!folderSupported) return;
+  const version = folderSelectionVersion;
+  try {
+    const record = await folderStorage('readonly', (store) => store.get('active'));
+    if (!record?.handle) return;
+    const permission = await record.handle.queryPermission({ mode: 'read' });
+    if (version !== folderSelectionVersion) return;
+    linkedFolder = record.handle;
+    folderPath.value = record.path || '';
+    folderPermission = permission;
+    updateFolderStatus();
+    scheduleLookup();
+  } catch {
+    folderStatus.textContent = '저장된 폴더 연결을 확인하지 못했어요. 기준 폴더를 다시 연결해 주세요.';
+  }
+}
+
+let folderSelectionVersion = 0;
+byId('connect-folder').addEventListener('click', async () => {
+  const version = ++folderSelectionVersion;
+  try {
+    const handle = await window.showDirectoryPicker({ mode: 'read', id: 'thepath-source' });
+    const permission = await handle.queryPermission({ mode: 'read' });
+    if (version !== folderSelectionVersion) return;
+    linkedFolder = handle;
+    folderPermission = permission;
+    folderPath.value = '';
+    if (baseInput.value.trim()) {
+      try {
+        const base = parsePath(baseInput.value);
+        if (base.root && base.segments.at(-1)?.toLowerCase() === handle.name.toLowerCase()) {
+          folderPath.value = baseInput.value;
+        }
+      } catch { /* A source prefix can be entered separately. */ }
+    }
+    feedback.textContent = '';
+    sampleMode = false;
+    updateFolderStatus();
+    scheduleLookup();
+    await rememberFolder();
+  } catch (error) {
+    if (error.name !== 'AbortError') feedback.textContent = '폴더를 연결할 수 없어요. 파일이 들어 있는 프로젝트 폴더를 선택해 주세요.';
+  }
+});
+byId('grant-folder').addEventListener('click', async () => {
+  const handle = linkedFolder;
+  if (!handle) return;
+  try {
+    const permission = await handle.requestPermission({ mode: 'read' });
+    if (linkedFolder !== handle) return;
+    folderPermission = permission;
+    updateFolderStatus();
+    scheduleLookup();
+  } catch {
+    feedback.textContent = '폴더 권한을 확인할 수 없어요. 기준 폴더를 다시 연결해 주세요.';
+  }
+});
+byId('forget-folder').addEventListener('click', () => {
+  folderSelectionVersion++;
+  linkedFolder = null;
+  folderPath.value = '';
+  folderPermission = 'prompt';
+  updateFolderStatus();
+  scheduleLookup();
+  rememberFolder();
+});
+folderPath.addEventListener('input', scheduleLookup);
+folderPath.addEventListener('change', rememberFolder);
+
+pathsInput.addEventListener('input', () => {
+  sampleMode = false;
+  scheduleLookup();
+});
 baseInput.addEventListener('input', refresh);
 byId('reset').addEventListener('click', clearInputs);
 byId('sample').addEventListener('click', () => {
   clearInputs();
+  sampleMode = true;
   baseInput.value = 'C:\\program\\';
   pathsInput.value = [
     '"C:\\program\\a\\index.html"',
@@ -426,7 +631,7 @@ byId('sample').addEventListener('click', () => {
 });
 
 downloadButton.addEventListener('click', async () => {
-  if (compressing || reading || !matches.length) return;
+  if (compressing || reading || lookingUp || !matches.length) return;
   if (typeof window.JSZip !== 'function') {
     feedback.textContent = 'ZIP 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 페이지를 새로고침해 주세요.';
     return;
@@ -466,7 +671,7 @@ downloadButton.addEventListener('click', async () => {
 });
 
 clearInputs();
+restoreFolder();
 </script>
--->
 </body>
 </html>

@@ -4,10 +4,10 @@
 
 ## 현재 구현
 
-- `index.html`은 현재 Windows x64 실행 파일과 사용법을 안내한다. 이전 단일 HTML 웹 ZIP 도구의 화면과 JavaScript, CDN 로딩은 파일 내 주석에 보관했다. 기존 웹 기능에는 직접 선택, 드래그 앤 드롭, 파일명 매칭, 기준 루트 제거와 JSZip 다운로드가 포함된다.
+- `index.html`이 웹 ZIP 도구의 진입점이다. 기존 수동 선택에 더해 Chrome·Edge에서 폴더를 연결하고, 절대 경로의 기준점을 입력하거나 연결 폴더 기준 상대 경로를 붙여넣어 파일을 찾을 수 있다. IndexedDB에 폴더 연결과 기준점을 저장하고 재접속 시 권한을 확인한다. 권한이 필요하면 사용자 동작으로 다시 요청한다. 직접 선택한 폴더의 상대 구조도 ZIP에 담을 수 있다.
 - `windows/main.go`는 파일 가져오기, ZIP 미리보기 및 압축 로직이다. `windows/gui_windows.go`는 Windows UI다. 현재 앱은 절대 경로 붙여넣기, 파일·폴더 직접 선택, 공통 기준 경로 지정, 읽기 전용 ZIP 트리와 오류 미리보기, ZIP 저장을 지원한다.
 - Go 환경에서 저장소 루트에서 `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" -o downloads/thepath-windows.exe windows/main.go windows/gui_windows.go`로 배포 파일을 만들 수 있다.
-- 개별 기준 경로, 트리 직접 편집과 파일명·확장자 변경, 웹 폴더 권한 및 경로 조회는 다음 작업으로 남아 있다. Windows PC에서 GUI와 파일 선택 창을 실행하는 검증도 남아 있다.
+- 개별 기준 경로, 트리 직접 편집과 파일명·확장자 변경은 다음 작업으로 남아 있다. Windows PC에서 GUI와 파일 선택 창을 실행하는 검증도 남아 있다.
 
 ## 합의한 사용 흐름
 

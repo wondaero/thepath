@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf16"
 )
 
 type fileEntry struct {
@@ -144,23 +145,24 @@ func writeArchive(destination string, entries []fileEntry) (result error) {
 }
 
 type importResult struct {
-	source string
-	err    error
+	source     string
+	err        error
+	duplicates int
 }
 
 func importFile(line string) importResult {
 	source, err := absolutePath(strings.TrimSpace(line))
 	if err != nil {
-		return importResult{line, err}
+		return importResult{source: line, err: err}
 	}
-	return importResult{source, checkFile(source)}
+	return importResult{source: source, err: checkFile(source)}
 }
 
 func importFolder(root string) []importResult {
 	var results []importResult
 	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
-			results = append(results, importResult{path, err})
+			results = append(results, importResult{source: path, err: err})
 		} else if !entry.IsDir() && entry.Type().IsRegular() {
 			results = append(results, importFile(path))
 		}
@@ -169,7 +171,7 @@ func importFolder(root string) []importResult {
 	return results
 }
 
-func preview(files []importResult, baseText string) ([]fileEntry, []string) {
+func preview(files []importResult, baseText, separator string) ([]fileEntry, []string, bool) {
 	var entries []fileEntry
 	var issues []string
 	var base, hint string
@@ -179,7 +181,7 @@ func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 			var err error
 			base, err = absolutePath(path)
 			if err != nil {
-				return nil, []string{fmt.Sprintf("기준 경로 오류 | %v (%s). 기준 폴더 선택 버튼을 사용할 수 있어요.", err, text)}
+				return nil, []string{fmt.Sprintf("기준 경로 오류 | %v (%s). 기준 폴더 선택 버튼을 사용할 수 있어요.", err, text)}, false
 			}
 		} else {
 			hint = strings.TrimRight(strings.ReplaceAll(text, `\`, "/"), "/")
@@ -187,7 +189,11 @@ func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 	}
 	occupied := make(map[string]bool)
 	folders := make(map[string]bool)
+	blocked := false
 	for _, file := range files {
+		if file.duplicates > 0 {
+			issues = append(issues, fmt.Sprintf("중복 입력 %d건 | %s", file.duplicates, file.source))
+		}
 		if file.err != nil {
 			issues = append(issues, fmt.Sprintf("읽기 실패 | %s (%v)", file.source, file.err))
 			continue
@@ -200,6 +206,17 @@ func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 			issues = append(issues, fmt.Sprintf("경로 오류 | %s (%v)", file.source, err))
 			continue
 		}
+		if separator != "" {
+			if cut := strings.LastIndexByte(target, '/'); cut >= 0 {
+				parent := strings.ReplaceAll(target[:cut], "/", separator)
+				if len(utf16.Encode([]rune(parent))) > 255 {
+					issues = append(issues, fmt.Sprintf("폴더 이름이 너무 길어요 | %s. 상위 경로를 더 빼거나 경로 유지 방식을 선택해 주세요.", target))
+					blocked = true
+					continue
+				}
+				target = parent + target[cut:]
+			}
+		}
 		key := strings.ToLower(target)
 		parts := strings.Split(key, "/")
 		conflict := occupied[key] || folders[key]
@@ -207,7 +224,8 @@ func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 			conflict = conflict || occupied[strings.Join(parts[:depth], "/")]
 		}
 		if conflict {
-			issues = append(issues, fmt.Sprintf("ZIP 경로 충돌 | %s → %s", file.source, target))
+			blocked = true
+			issues = append(issues, fmt.Sprintf("ZIP 경로 충돌 | %s → %s. 폴더 구성이나 제외 경로를 바꿔 주세요.", file.source, target))
 			continue
 		}
 		for depth := 1; depth < len(parts); depth++ {
@@ -219,7 +237,7 @@ func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 	sort.Slice(entries, func(i, j int) bool {
 		return entries[i].target < entries[j].target
 	})
-	return entries, issues
+	return entries, issues, !blocked
 }
 
 func renderTree(entries []fileEntry) []string {

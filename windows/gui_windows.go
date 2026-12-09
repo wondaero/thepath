@@ -30,6 +30,8 @@ const (
 	baseEdit
 	saveZip
 	pickBase
+	layoutSelect
+	separatorSelect
 )
 
 type windowClass struct {
@@ -79,6 +81,7 @@ type browseInfo struct {
 
 type application struct {
 	window, paths, base, tree, summary, save uintptr
+	layout, separator                        uintptr
 	files                                    []importResult
 	entries                                  []fileEntry
 }
@@ -118,6 +121,18 @@ func (a *application) control(class, text string, id, x, y, w, h int, style, ext
 	return handle
 }
 
+var folderSeparators = []string{"_", "-", "__", "+"}
+
+func (a *application) dropdown(id, x, width int, items []string) uintptr {
+	const dropDownList = 0x10000 | 0x200000 | 3 // WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST
+	handle := a.control("COMBOBOX", "", id, x, 258, width, 140, dropDownList, 0)
+	for _, item := range items {
+		send.Call(handle, 0x0143, 0, uintptr(unsafe.Pointer(wide(item)))) // CB_ADDSTRING
+	}
+	send.Call(handle, 0x014E, 0, 0) // CB_SETCURSEL
+	return handle
+}
+
 func (a *application) createControls() {
 	const tabStop = 0x10000
 	const multilineScroll = 0x200000 | 0x0004 | 0x0040
@@ -131,15 +146,31 @@ func (a *application) createControls() {
 	a.control("STATIC", "ZIP에서 뺄 상위 폴더 (선택 사항) · 폴더 이름(예: a) 또는 전체 경로", 0, 16, 194, 685, 22, 0, 0)
 	a.base = a.control("EDIT", "", baseEdit, 16, 219, 561, 25, tabStop|0x0080, 0x200)
 	a.control("BUTTON", "기준 폴더 선택", pickBase, 585, 218, 131, 27, tabStop, 0)
-	a.summary = a.control("STATIC", "", 0, 16, 259, 700, 22, 0, 0)
-	a.tree = a.control("EDIT", "", 0, 16, 284, 700, 200, tabStop|multilineScroll|0x0800, 0x200)
-	a.save = a.control("BUTTON", "ZIP 저장", saveZip, 580, 494, 136, 30, tabStop, 0)
+	a.control("STATIC", "ZIP 폴더 구조", 0, 16, 262, 95, 22, 0, 0)
+	a.layout = a.dropdown(layoutSelect, 117, 172, []string{"경로 유지", "한 폴더로 합치기"})
+	a.control("STATIC", "구분자", 0, 305, 262, 55, 22, 0, 0)
+	a.separator = a.dropdown(separatorSelect, 365, 86, folderSeparators)
+	a.summary = a.control("STATIC", "", 0, 16, 295, 700, 22, 0, 0)
+	a.tree = a.control("EDIT", "", 0, 16, 320, 700, 200, tabStop|multilineScroll|0x0800, 0x200)
+	a.save = a.control("BUTTON", "ZIP 저장", saveZip, 580, 530, 136, 30, tabStop, 0)
 	a.refresh()
 }
 
 func (a *application) refresh() {
-	entries, issues := preview(a.files, getText(a.base))
-	a.entries = entries
+	var separator string
+	var enableSeparator uintptr
+	if selection, _, _ := send.Call(a.layout, 0x0147, 0, 0); selection == 1 { // CB_GETCURSEL
+		enableSeparator = 1
+		if index, _, _ := send.Call(a.separator, 0x0147, 0, 0); index < uintptr(len(folderSeparators)) {
+			separator = folderSeparators[index]
+		}
+	}
+	user.NewProc("EnableWindow").Call(a.separator, enableSeparator)
+	entries, issues, canSave := preview(a.files, getText(a.base), separator)
+	a.entries = nil
+	if canSave {
+		a.entries = entries
+	}
 	lines := renderTree(entries)
 	if len(issues) > 0 {
 		if len(lines) > 0 {
@@ -153,7 +184,7 @@ func (a *application) refresh() {
 	setText(a.tree, strings.Join(lines, "\r\n"))
 	setText(a.summary, fmt.Sprintf("ZIP 미리보기 · 파일 %d개 · 확인 필요 %d건", len(entries), len(issues)))
 	var enabled uintptr
-	if len(entries) > 0 {
+	if len(a.entries) > 0 {
 		enabled = 1
 	}
 	user.NewProc("EnableWindow").Call(a.save, enabled)
@@ -167,6 +198,7 @@ func (a *application) add(results []importResult) {
 	for _, result := range results {
 		key := strings.ToLower(result.source)
 		if i, ok := positions[key]; ok {
+			result.duplicates = a.files[i].duplicates + 1
 			a.files[i] = result
 			continue
 		}
@@ -279,6 +311,8 @@ func (a *application) command(id, notification uint16) {
 		}
 	case clearFiles:
 		a.files = nil
+		send.Call(a.layout, 0x014E, 0, 0)
+		send.Call(a.separator, 0x014E, 0, 0)
 		setText(a.paths, "")
 		setText(a.base, "")
 		a.refresh()
@@ -291,7 +325,14 @@ func (a *application) command(id, notification uint16) {
 		if notification == 0x0300 { // EN_CHANGE
 			a.refresh()
 		}
+	case layoutSelect, separatorSelect:
+		if notification == 1 { // CBN_SELCHANGE
+			a.refresh()
+		}
 	case saveZip:
+		if len(a.entries) == 0 {
+			return
+		}
 		paths, err := a.selectFiles(true)
 		if err != nil {
 			a.notify(err.Error(), true)
@@ -338,7 +379,7 @@ func main() {
 		return
 	}
 	app.window, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(class.className)), uintptr(unsafe.Pointer(wide("thepath — Windows ZIP 생성기"))),
-		0x00CA0000, 0x80000000, 0x80000000, 750, 575, 0, 0, instance, 0)
+		0x00CA0000, 0x80000000, 0x80000000, 750, 610, 0, 0, instance, 0)
 	runtime.KeepAlive(class)
 	if app.window == 0 {
 		app.notify("프로그램 창을 열 수 없어요.", true)

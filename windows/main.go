@@ -36,6 +36,32 @@ func absolutePath(line string) (string, error) {
 	return filepath.Clean(path), nil
 }
 
+// A relative folder hint identifies a contiguous sequence of ancestor names.
+func trimFolderHint(target, hint string) (string, error) {
+	folders := strings.Split(target, "/")
+	wanted := strings.Split(hint, "/")
+	for _, part := range wanted {
+		if part == "" || part == "." || part == ".." || strings.ContainsAny(part, `:*?"<>|`) {
+			return "", errors.New("폴더 이름 또는 전체 경로를 입력해 주세요")
+		}
+	}
+	end := -1
+	for start := 0; start+len(wanted) < len(folders); start++ {
+		next := start + len(wanted)
+		if !strings.EqualFold(strings.Join(folders[start:next], "/"), hint) {
+			continue
+		}
+		if end != -1 {
+			return "", errors.New("같은 폴더 경로가 여러 번 나와요. 전체 경로를 입력해 주세요")
+		}
+		end = next
+	}
+	if end == -1 {
+		return "", fmt.Errorf("상위 경로에서 %q 폴더를 찾을 수 없어요", hint)
+	}
+	return strings.Join(folders[end:], "/"), nil
+}
+
 func zipPath(source, base string) (string, error) {
 	if base != "" {
 		if !strings.EqualFold(filepath.VolumeName(source), filepath.VolumeName(base)) {
@@ -146,12 +172,17 @@ func importFolder(root string) []importResult {
 func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 	var entries []fileEntry
 	var issues []string
-	var base string
-	if text := strings.TrimSpace(baseText); text != "" {
-		var err error
-		base, err = absolutePath(text)
-		if err != nil {
-			return nil, []string{fmt.Sprintf("기준 경로 오류 | %v (%s). 기준 폴더 선택 버튼을 사용할 수 있어요.", err, text)}
+	var base, hint string
+	if text := unquote(strings.TrimSpace(baseText)); text != "" {
+		path := filepath.FromSlash(text)
+		if filepath.IsAbs(path) || filepath.VolumeName(path) != "" || strings.HasPrefix(text, "/") || strings.HasPrefix(text, `\`) {
+			var err error
+			base, err = absolutePath(path)
+			if err != nil {
+				return nil, []string{fmt.Sprintf("기준 경로 오류 | %v (%s). 기준 폴더 선택 버튼을 사용할 수 있어요.", err, text)}
+			}
+		} else {
+			hint = strings.TrimRight(strings.ReplaceAll(text, `\`, "/"), "/")
 		}
 	}
 	occupied := make(map[string]bool)
@@ -162,6 +193,9 @@ func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 			continue
 		}
 		target, err := zipPath(file.source, base)
+		if err == nil && hint != "" {
+			target, err = trimFolderHint(target, hint)
+		}
 		if err != nil {
 			issues = append(issues, fmt.Sprintf("경로 오류 | %s (%v)", file.source, err))
 			continue

@@ -128,7 +128,7 @@ func (a *application) createControls() {
 	a.control("BUTTON", "파일 선택", pickFiles, 174, 150, 105, 28, tabStop, 0)
 	a.control("BUTTON", "폴더 선택", pickFolder, 287, 150, 105, 28, tabStop, 0)
 	a.control("BUTTON", "초기화", clearFiles, 400, 150, 95, 28, tabStop, 0)
-	a.control("STATIC", "ZIP에서 뺄 상위 폴더 (선택 사항) · 남길 첫 폴더의 바로 위를 선택하세요.", 0, 16, 194, 685, 22, 0, 0)
+	a.control("STATIC", "ZIP에서 뺄 상위 폴더 (선택 사항) · 폴더 이름(예: a) 또는 전체 경로", 0, 16, 194, 685, 22, 0, 0)
 	a.base = a.control("EDIT", "", baseEdit, 16, 219, 561, 25, tabStop|0x0080, 0x200)
 	a.control("BUTTON", "기준 폴더 선택", pickBase, 585, 218, 131, 27, tabStop, 0)
 	a.summary = a.control("STATIC", "", 0, 16, 259, 700, 22, 0, 0)

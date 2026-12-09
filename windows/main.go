@@ -25,7 +25,7 @@ func unquote(path string) string {
 }
 
 func absolutePath(line string) (string, error) {
-	path := unquote(line)
+	path := filepath.FromSlash(unquote(line))
 	if !filepath.IsAbs(path) {
 		return "", errors.New("절대 경로를 입력해 주세요")
 	}
@@ -38,6 +38,9 @@ func absolutePath(line string) (string, error) {
 
 func zipPath(source, base string) (string, error) {
 	if base != "" {
+		if !strings.EqualFold(filepath.VolumeName(source), filepath.VolumeName(base)) {
+			return "", fmt.Errorf("파일 드라이브 %s와 기준 드라이브 %s가 달라요", filepath.VolumeName(source), filepath.VolumeName(base))
+		}
 		relative, err := filepath.Rel(base, source)
 		if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 			return "", errors.New("기준 폴더 아래의 파일을 입력해 주세요")
@@ -148,7 +151,7 @@ func preview(files []importResult, baseText string) ([]fileEntry, []string) {
 		var err error
 		base, err = absolutePath(text)
 		if err != nil {
-			return nil, []string{fmt.Sprintf("기준 경로 오류 | %v", err)}
+			return nil, []string{fmt.Sprintf("기준 경로 오류 | %v (%s). 기준 폴더 선택 버튼을 사용할 수 있어요.", err, text)}
 		}
 	}
 	occupied := make(map[string]bool)

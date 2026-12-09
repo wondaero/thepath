@@ -29,6 +29,7 @@ const (
 	clearFiles
 	baseEdit
 	saveZip
+	pickBase
 )
 
 type windowClass struct {
@@ -127,8 +128,9 @@ func (a *application) createControls() {
 	a.control("BUTTON", "파일 선택", pickFiles, 174, 150, 105, 28, tabStop, 0)
 	a.control("BUTTON", "폴더 선택", pickFolder, 287, 150, 105, 28, tabStop, 0)
 	a.control("BUTTON", "초기화", clearFiles, 400, 150, 95, 28, tabStop, 0)
-	a.control("STATIC", "기준 경로 (선택 사항) · ZIP에는 그 아래 구조를 담아요.", 0, 16, 194, 685, 22, 0, 0)
-	a.base = a.control("EDIT", "", baseEdit, 16, 219, 700, 25, tabStop|0x0080, 0x200)
+	a.control("STATIC", "ZIP에서 뺄 상위 폴더 (선택 사항) · 남길 첫 폴더의 바로 위를 선택하세요.", 0, 16, 194, 685, 22, 0, 0)
+	a.base = a.control("EDIT", "", baseEdit, 16, 219, 561, 25, tabStop|0x0080, 0x200)
+	a.control("BUTTON", "기준 폴더 선택", pickBase, 585, 218, 131, 27, tabStop, 0)
 	a.summary = a.control("STATIC", "", 0, 16, 259, 700, 22, 0, 0)
 	a.tree = a.control("EDIT", "", 0, 16, 284, 700, 200, tabStop|multilineScroll|0x0800, 0x200)
 	a.save = a.control("BUTTON", "ZIP 저장", saveZip, 580, 494, 136, 30, tabStop, 0)
@@ -224,10 +226,10 @@ func (a *application) selectFiles(save bool) ([]string, error) {
 	return parts[1:], nil
 }
 
-func (a *application) selectFolder() string {
+func (a *application) selectFolder(title string) string {
 	var label [260]uint16
 	options := browseInfo{
-		owner: a.window, displayName: &label[0], title: wide("가져올 파일이 들어 있는 폴더를 선택하세요."),
+		owner: a.window, displayName: &label[0], title: wide(title),
 		flags: 0x0041, // RETURNONLYFSDIRS | NEWDIALOGSTYLE
 	}
 	item, _, _ := shell.NewProc("SHBrowseForFolderW").Call(uintptr(unsafe.Pointer(&options)))
@@ -268,7 +270,7 @@ func (a *application) command(id, notification uint16) {
 		}
 		a.add(results)
 	case pickFolder:
-		if folder := a.selectFolder(); folder != "" {
+		if folder := a.selectFolder("가져올 파일이 들어 있는 폴더를 선택하세요."); folder != "" {
 			results := importFolder(folder)
 			if len(results) == 0 {
 				a.notify("선택한 폴더에 가져올 파일이 없어요.", false)
@@ -280,6 +282,11 @@ func (a *application) command(id, notification uint16) {
 		setText(a.paths, "")
 		setText(a.base, "")
 		a.refresh()
+	case pickBase:
+		if folder := a.selectFolder("ZIP에 남길 첫 폴더의 바로 위 폴더를 선택하세요."); folder != "" {
+			setText(a.base, folder)
+			a.refresh()
+		}
 	case baseEdit:
 		if notification == 0x0300 { // EN_CHANGE
 			a.refresh()

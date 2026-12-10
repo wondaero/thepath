@@ -31,7 +31,7 @@ const (
 	saveZip
 	pickBase
 	layoutSelect
-	separatorSelect
+	separatorEdit
 )
 
 type windowClass struct {
@@ -121,7 +121,7 @@ func (a *application) control(class, text string, id, x, y, w, h int, style, ext
 	return handle
 }
 
-var folderSeparators = []string{"_", "-", "__", "+"}
+const defaultSeparator = "_"
 
 func (a *application) dropdown(id, x, width int, items []string) uintptr {
 	const dropDownList = 0x10000 | 0x200000 | 3 // WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST
@@ -148,8 +148,8 @@ func (a *application) createControls() {
 	a.control("BUTTON", "기준 폴더 선택", pickBase, 585, 218, 131, 27, tabStop, 0)
 	a.control("STATIC", "ZIP 폴더 구조", 0, 16, 262, 95, 22, 0, 0)
 	a.layout = a.dropdown(layoutSelect, 117, 172, []string{"경로 유지", "한 폴더로 합치기"})
-	a.control("STATIC", "구분자", 0, 305, 262, 55, 22, 0, 0)
-	a.separator = a.dropdown(separatorSelect, 365, 86, folderSeparators)
+	a.control("STATIC", "/ 대체 텍스트", 0, 305, 262, 102, 22, 0, 0)
+	a.separator = a.control("EDIT", defaultSeparator, separatorEdit, 410, 258, 306, 25, tabStop|0x0080, 0x200)
 	a.summary = a.control("STATIC", "", 0, 16, 295, 700, 22, 0, 0)
 	a.tree = a.control("EDIT", "", 0, 16, 320, 700, 200, tabStop|multilineScroll|0x0800, 0x200)
 	a.save = a.control("BUTTON", "ZIP 저장", saveZip, 580, 530, 136, 30, tabStop, 0)
@@ -157,16 +157,14 @@ func (a *application) createControls() {
 }
 
 func (a *application) refresh() {
-	var separator string
+	selection, _, _ := send.Call(a.layout, 0x0147, 0, 0) // CB_GETCURSEL
+	flatten := selection == 1
 	var enableSeparator uintptr
-	if selection, _, _ := send.Call(a.layout, 0x0147, 0, 0); selection == 1 { // CB_GETCURSEL
+	if flatten {
 		enableSeparator = 1
-		if index, _, _ := send.Call(a.separator, 0x0147, 0, 0); index < uintptr(len(folderSeparators)) {
-			separator = folderSeparators[index]
-		}
 	}
 	user.NewProc("EnableWindow").Call(a.separator, enableSeparator)
-	entries, issues, canSave := preview(a.files, getText(a.base), separator)
+	entries, issues, canSave := preview(a.files, getText(a.base), flatten, getText(a.separator))
 	a.entries = nil
 	if canSave {
 		a.entries = entries
@@ -312,7 +310,7 @@ func (a *application) command(id, notification uint16) {
 	case clearFiles:
 		a.files = nil
 		send.Call(a.layout, 0x014E, 0, 0)
-		send.Call(a.separator, 0x014E, 0, 0)
+		setText(a.separator, defaultSeparator)
 		setText(a.paths, "")
 		setText(a.base, "")
 		a.refresh()
@@ -321,11 +319,11 @@ func (a *application) command(id, notification uint16) {
 			setText(a.base, folder)
 			a.refresh()
 		}
-	case baseEdit:
+	case baseEdit, separatorEdit:
 		if notification == 0x0300 { // EN_CHANGE
 			a.refresh()
 		}
-	case layoutSelect, separatorSelect:
+	case layoutSelect:
 		if notification == 1 { // CBN_SELCHANGE
 			a.refresh()
 		}

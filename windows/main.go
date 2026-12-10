@@ -171,7 +171,12 @@ func importFolder(root string) []importResult {
 	return results
 }
 
-func preview(files []importResult, baseText, separator string) ([]fileEntry, []string, bool) {
+func preview(files []importResult, baseText string, flatten bool, separator string) ([]fileEntry, []string, bool) {
+	if flatten && strings.ContainsFunc(separator, func(r rune) bool {
+		return r < 32 || strings.ContainsRune(`<>:"/\|?*`, r)
+	}) {
+		return nil, []string{"대체 텍스트에 Windows 폴더명으로 사용할 수 없는 문자가 있어요."}, false
+	}
 	var entries []fileEntry
 	var issues []string
 	var base, hint string
@@ -206,9 +211,14 @@ func preview(files []importResult, baseText, separator string) ([]fileEntry, []s
 			issues = append(issues, fmt.Sprintf("경로 오류 | %s (%v)", file.source, err))
 			continue
 		}
-		if separator != "" {
+		if flatten {
 			if cut := strings.LastIndexByte(target, '/'); cut >= 0 {
 				parent := strings.ReplaceAll(target[:cut], "/", separator)
+				if !filepath.IsLocal(parent) || strings.HasSuffix(parent, ".") || strings.HasSuffix(parent, " ") {
+					issues = append(issues, fmt.Sprintf("Windows 폴더명으로 사용할 수 없어요 | %s", parent))
+					blocked = true
+					continue
+				}
 				if len(utf16.Encode([]rune(parent))) > 255 {
 					issues = append(issues, fmt.Sprintf("폴더 이름이 너무 길어요 | %s. 상위 경로를 더 빼거나 경로 유지 방식을 선택해 주세요.", target))
 					blocked = true

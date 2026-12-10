@@ -136,7 +136,7 @@ func (a *application) dropdown(id, x, width int, items []string) uintptr {
 func (a *application) createControls() {
 	const tabStop = 0x10000
 	const multilineScroll = 0x200000 | 0x0004 | 0x0040
-	a.control("STATIC", "파일 경로를 한 줄에 하나씩 붙여넣으세요.", 0, 16, 14, 650, 22, 0, 0)
+	a.control("STATIC", "파일 또는 폴더의 전체 경로를 한 줄에 하나씩 붙여넣으세요.", 0, 16, 14, 650, 22, 0, 0)
 	a.paths = a.control("EDIT", "", 0, 16, 40, 700, 100, tabStop|multilineScroll|0x1000, 0x200)
 	send.Call(a.paths, 0x00C5, 0, 0) // EM_SETLIMITTEXT
 	a.control("BUTTON", "입력 경로 가져오기", addPaths, 16, 150, 150, 28, tabStop, 0)
@@ -283,7 +283,7 @@ func (a *application) command(id, notification uint16) {
 		var results []importResult
 		for _, line := range strings.FieldsFunc(getText(a.paths), func(r rune) bool { return r == '\n' || r == '\r' }) {
 			if strings.TrimSpace(line) != "" {
-				results = append(results, importFile(line))
+				results = append(results, importPath(line)...)
 			}
 		}
 		a.add(results)

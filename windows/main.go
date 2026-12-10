@@ -158,6 +158,25 @@ func importFile(line string) importResult {
 	return importResult{source: source, err: checkFile(source)}
 }
 
+func importPath(line string) []importResult {
+	source, err := absolutePath(strings.TrimSpace(line))
+	if err != nil {
+		return []importResult{{source: line, err: err}}
+	}
+	info, err := os.Lstat(source)
+	if err == nil && info.IsDir() {
+		results := importFolder(source)
+		if len(results) != 0 {
+			return results
+		}
+		return []importResult{{source: source, err: errors.New("폴더에 가져올 파일이 없어요")}}
+	}
+	if err == nil {
+		err = checkFile(source)
+	}
+	return []importResult{{source: source, err: err}}
+}
+
 func importFolder(root string) []importResult {
 	var results []importResult
 	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {

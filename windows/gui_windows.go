@@ -121,7 +121,7 @@ func (a *application) control(class, text string, id, x, y, w, h int, style, ext
 	return handle
 }
 
-const defaultSeparator = "_"
+const defaultSeparator = " "
 
 func (a *application) dropdown(id, x, width int, items []string) uintptr {
 	const dropDownList = 0x10000 | 0x200000 | 3 // WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST

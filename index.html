@@ -12,7 +12,7 @@
 [data-theme=dark]{color-scheme:dark;--bg:#101321;--surface:#181c2e;--field:#131728;--ink:#edf0fc;--muted:#aab4cf;--border:#323951;--primary:#8f87ff;--primary-hover:#a9a2ff;--tint:#2d295a;--good:#99e0bf;--good-bg:#1e3b35;--warn:#ffce82;--warn-bg:#45351f;--neutral:#c3d0ed;--neutral-bg:#2a344f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Malgun Gothic",sans-serif}
-button,input,textarea{font:inherit}
+button,input,textarea,select{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:default;opacity:.5}
 button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
@@ -94,10 +94,10 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
   <div class="grid-layout">
     <section class="card" aria-labelledby="path-title">
       <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#paths"/></svg></span><h2 id="path-title">경로 목록</h2></div>
-      <label for="paths-input">파일 경로 <span class="optional">한 줄에 하나씩</span></label>
+      <label for="paths-input">파일·폴더 경로 <span class="optional">한 줄에 하나씩</span></label>
       <textarea class="field" id="paths-input" spellcheck="false" placeholder="C:\program\pages\index.html&#10;C:\program\assets\style.css"></textarea>
       <label for="base">ZIP에서 뺄 상위 경로 <span class="optional">선택 사항</span></label>
-      <input class="field" id="base" spellcheck="false" placeholder="예: C:\program\">
+      <input class="field" id="base" spellcheck="false" placeholder="예: program 또는 C:\program\">
     </section>
     <section class="card" aria-labelledby="upload-title">
       <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#upload"/></svg></span><h2 id="upload-title">실제 파일 추가</h2></div>
@@ -131,6 +131,8 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
       <table><thead><tr><th scope="col">상태</th><th scope="col">파일명</th><th scope="col">ZIP 내부 경로</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
     <div class="footer">
+      <div><label for="zip-layout">ZIP 폴더 구조</label><select class="field" id="zip-layout"><option value="keep">경로 유지</option><option value="flat">한 폴더로 합치기</option></select></div>
+      <div><label for="zip-separator">/ 대체 텍스트</label><input class="field" id="zip-separator" value=" " spellcheck="false"></div>
       <div class="download-name"><label for="zip-name">ZIP 파일명</label><input class="field" id="zip-name" spellcheck="false"></div>
       <button id="download-button" type="button" class="btn primary"><svg aria-hidden="true"><use href="#download"/></svg><span>ZIP 다운로드</span></button>
     </div>
@@ -142,6 +144,8 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 const byId = (id) => document.getElementById(id);
 const pathsInput = byId('paths-input');
 const baseInput = byId('base');
+const layout = byId('zip-layout');
+const separator = byId('zip-separator');
 const zipName = byId('zip-name');
 const downloadButton = byId('download-button');
 const downloadLabel = downloadButton.querySelector('span');
@@ -215,6 +219,7 @@ const statusStyles = {
   matched: ['매칭 완료', 'good'],
   missing: ['파일 누락', 'warn'],
   extra: ['경로 없음', 'neutral'],
+  duplicate: ['중복', 'neutral'],
   invalid: ['경로 오류', 'warn'],
 };
 
@@ -226,15 +231,34 @@ function pill(status, count) {
   return badge;
 }
 
+function outputParts(path, base) {
+  if (!base?.segments.length || base.root) return relativePath(path, base);
+  const positions = [];
+  for (let i = 0; i + base.segments.length < path.segments.length; i++) {
+    if (base.segments.every((part, offset) => part.toLowerCase() === path.segments[i + offset].toLowerCase())) {
+      positions.push(i + base.segments.length);
+    }
+  }
+  if (positions.length !== 1) throw new Error(positions.length
+    ? '같은 상위 폴더가 여러 번 나와요. 전체 경로를 입력해 주세요.'
+    : '입력한 상위 폴더가 경로에 없어요.');
+  return path.segments.slice(positions[0]);
+}
+
 function refresh() {
   const results = [];
   const listedNames = new Set();
-  const destinations = new Set();
+  const sources = new Set();
   const folderCandidates = new Map();
   for (const file of manualPaths.values()) {
     const name = file.name.normalize('NFC');
     folderCandidates.set(name, folderCandidates.has(name) ? null : file);
   }
+  const flatten = layout.value === 'flat';
+  separator.disabled = !flatten;
+  let blocked = flatten && /[<>:"/\\|?*\x00-\x1f]/.test(separator.value);
+  separator.setAttribute('aria-invalid', String(blocked));
+  if (blocked) results.push({ status: 'invalid', name: '대체 텍스트', destination: '—', detail: 'Windows 폴더명에 쓸 수 없는 문자가 있어요.' });
   let base;
   let baseError;
   try {
@@ -243,52 +267,90 @@ function refresh() {
   } catch (error) {
     baseError = error;
   }
+
+  function addRow(path, file, detail, source, handle) {
+    const name = file?.name ?? path.segments.at(-1) ?? '—';
+    let destination = path.segments.join('/');
+    try {
+      if (baseError) throw baseError;
+      let parts = outputParts(path, base);
+      if (!parts.length) throw new Error('ZIP에 담을 파일명이 없어요.');
+      if (flatten && parts.length > 1) {
+        const folder = parts.slice(0, -1).join(separator.value);
+        if (folder.length > 255 || /[. ]$/.test(folder) || /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(folder)) {
+          blocked = true;
+          throw new Error('합쳐진 폴더 이름을 사용할 수 없어요. 대체 텍스트나 제외 경로를 바꿔 주세요.');
+        }
+        parts = [folder, parts.at(-1)];
+      }
+      destination = parts.join('/');
+      if (file && sources.has(source)) {
+        results.push({ status: 'duplicate', name, destination, detail: '이미 추가한 경로예요.' });
+        return;
+      }
+      if (file) sources.add(source);
+      results.push({ status: file ? 'matched' : 'missing', name, destination, file, parts, detail, handle });
+    } catch (error) {
+      results.push({ status: 'invalid', name, destination, detail: error.message });
+    }
+  }
+
   for (const line of pathsInput.value.split(/\r\n|\r|\n/)) {
     if (!line.trim()) continue;
-    let name = '—';
+    const found = linkedFiles.get(line);
+    if (found?.entries?.length) {
+      for (const entry of found.entries) {
+        listedNames.add(entry.file.name.normalize('NFC'));
+        const path = entry.path.root || !base?.root ? entry.path : entry.absolute ?? entry.path;
+        addRow(path, entry.file, '', entry.key, entry.handle);
+      }
+      if (!found.detail) continue;
+    }
     try {
       const path = parsePath(line);
-      name = path.segments.at(-1) ?? name;
-      if (path.trailingSlash || !path.segments.length) throw new Error('파일까지 포함한 경로를 입력해 주세요.');
-      listedNames.add(name);
-      if (baseError) throw new Error('기준 루트 경로를 확인해 주세요.');
-      const parts = relativePath(path, base);
-      if (!parts.length) throw new Error('기준 루트와 파일 경로가 같아요.');
-      const destination = parts.join('/');
-      if (destinations.has(destination)) continue;
-      destinations.add(destination);
-      const found = linkedFiles.get(line);
-      const file = found?.file ?? manualPaths.get(destination) ?? manualPaths.get(path.segments.join('/'))
+      const name = path.segments.at(-1);
+      if (name) listedNames.add(name);
+      if (found?.entries?.length || !name || path.trailingSlash) {
+        results.push({ status: 'missing', name: name ?? '—', destination: line.trim(),
+          detail: found?.detail ?? '폴더 경로를 가져오려면 기준 폴더를 연결해 주세요.' });
+        continue;
+      }
+      const destination = path.segments.join('/');
+      let relative;
+      try { relative = outputParts(path, base).join('/'); } catch { /* The preview reports this path error. */ }
+      const file = manualPaths.get(destination) ?? manualPaths.get(relative)
         ?? (found ? undefined : filesByName.get(name) ?? folderCandidates.get(name));
-      results.push({ status: file ? 'matched' : 'missing', name, destination, file, parts, detail: file ? '' : found?.detail });
+      const key = path.root + '/' + destination;
+      addRow(path, file, file ? '' : found?.detail, path.windows ? key.toLowerCase() : key);
     } catch (error) {
-      results.push({ status: 'invalid', name, destination: line.trim(), detail: error.message });
+      results.push({ status: 'invalid', name: '—', destination: line.trim(), detail: error.message });
     }
   }
 
   if (!pathsInput.value.trim()) {
     for (const [path, file] of [...manualPaths, ...filesByName]) {
       try {
-        if (baseError) throw baseError;
-        const parsed = parsePath(path);
-        const parts = relativePath(parsed, base);
-        if (!parts.length) throw new Error('기준 경로 아래에 파일이 없어요.');
-        results.push({ status: 'matched', name: file.name, destination: parts.join('/'), file, parts });
+        addRow(parsePath(path), file, '', file);
       } catch (error) {
         results.push({ status: 'invalid', name: file.name, destination: path, detail: error.message });
       }
     }
   }
 
-  const matchedPaths = new Set(results.filter((row) => row.status === 'matched').map((row) => row.destination));
+  const matchedPaths = new Map();
   for (const row of results) {
     if (row.status !== 'matched') continue;
-    for (let depth = 1; depth < row.parts.length; depth++) {
-      if (matchedPaths.has(row.parts.slice(0, depth).join('/'))) {
-        row.status = 'invalid';
-        row.detail = '상위 경로가 다른 파일과 겹쳐요.';
-        break;
-      }
+    const key = row.destination.toLowerCase();
+    matchedPaths.set(key, (matchedPaths.get(key) ?? 0) + 1);
+  }
+  for (const row of results) {
+    if (row.status !== 'matched') continue;
+    const parts = row.parts.map(part => part.toLowerCase());
+    if (matchedPaths.get(parts.join('/')) > 1 ||
+        parts.slice(1).some((_, index) => matchedPaths.has(parts.slice(0, index + 1).join('/')))) {
+      blocked = true;
+      row.status = 'invalid';
+      row.detail = 'ZIP 경로가 겹쳐요. 폴더 구조, 제외 경로 또는 대체 텍스트를 바꿔 주세요.';
     }
   }
 
@@ -297,7 +359,7 @@ function refresh() {
   }
 
   matches = results.filter((row) => row.status === 'matched');
-  const counts = { matched: 0, missing: 0, extra: 0, invalid: 0 };
+  const counts = { matched: 0, missing: 0, extra: 0, duplicate: 0, invalid: 0 };
   const body = document.createDocumentFragment();
   for (const item of results) {
     counts[item.status]++;
@@ -327,14 +389,14 @@ function refresh() {
   }
   byId('rows').replaceChildren(body);
   byId('counts').replaceChildren(...Object.keys(counts)
-    .filter((status) => status !== 'invalid' || counts.invalid)
+    .filter((status) => !['invalid', 'duplicate'].includes(status) || counts[status])
     .map((status) => pill(status, counts[status])));
   const manualCount = filesByName.size + manualPaths.size;
   byId('upload-summary').textContent = manualCount
     ? `파일 ${manualCount}개 직접 추가됨${duplicateNames ? ` · 이름이 같은 파일 ${duplicateNames}개는 먼저 추가한 파일을 사용해요.` : ''}`
     : '추가된 파일이 없어요.';
   baseInput.setAttribute('aria-invalid', String(Boolean(baseError)));
-  downloadButton.disabled = reading || lookingUp || compressing || !matches.length;
+  downloadButton.disabled = reading || lookingUp || compressing || blocked || !matches.length;
 }
 
 function addFiles(files) {
@@ -363,6 +425,8 @@ function clearInputs() {
   pathsInput.value = '';
   baseInput.value = '';
   zipName.value = defaultZipName();
+  layout.value = 'keep';
+  separator.value = ' ';
   feedback.textContent = '';
   scheduleLookup();
 }
@@ -503,22 +567,55 @@ function scheduleLookup() {
       if (version !== lookupVersion) return;
       try {
         const path = parsePath(line, false);
-        if (path.trailingSlash || !path.segments.length) continue;
         let parts = path.segments;
+        const base = parsePath(folderPath.value, false);
+        const sameName = base.windows
+          ? base.segments.at(-1)?.toLowerCase() === handle.name.toLowerCase()
+          : base.segments.at(-1) === handle.name;
         if (path.root) {
-          const base = parsePath(folderPath.value, false);
           if (!base.root) throw new Error('연결한 폴더의 전체 경로를 입력해 주세요.');
-          const sameName = base.windows
-            ? base.segments.at(-1)?.toLowerCase() === handle.name.toLowerCase()
-            : base.segments.at(-1) === handle.name;
           if (!sameName) throw new Error('입력한 전체 경로의 마지막 폴더명이 연결한 폴더명과 달라요.');
           parts = relativePath(path, base);
         }
-        if (!parts.length) throw new Error('폴더 대신 파일까지 포함한 경로를 입력해 주세요.');
+        const entries = [];
+        const addEntry = async (fileHandle, relative) => {
+          const file = await fileHandle.getFile();
+          const segments = relative.map(part => part.normalize('NFC'));
+          const absolute = sameName && base.root ? { ...base, segments: [...base.segments, ...segments] } : undefined;
+          const key = segments.join('/');
+          entries.push({ file, handle: fileHandle, path: path.root ? absolute : { ...path, segments }, absolute,
+            key: 'linked:' + (base.windows ? key.toLowerCase() : key) });
+        };
+        async function scan(directory, prefix) {
+          for await (const child of directory.values()) {
+            if (version !== lookupVersion) return;
+            const relative = [...prefix, child.name];
+            if (child.kind === 'directory') await scan(child, relative);
+            else await addEntry(child, relative);
+          }
+        }
         let directory = handle;
         for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
-        const file = await (await directory.getFileHandle(parts.at(-1))).getFile();
-        results.set(line, { file });
+        if (!parts.length) {
+          await scan(directory, []);
+        } else {
+          const name = parts.at(-1);
+          let selected;
+          if (path.trailingSlash) {
+            selected = await directory.getDirectoryHandle(name);
+          } else {
+            try {
+              selected = await directory.getFileHandle(name);
+            } catch (error) {
+              if (error.name !== 'TypeMismatchError' && error.name !== 'NotFoundError') throw error;
+              selected = await directory.getDirectoryHandle(name);
+            }
+          }
+          const relative = [...parts.slice(0, -1), selected.name];
+          if (selected.kind === 'directory') await scan(selected, relative);
+          else await addEntry(selected, relative);
+        }
+        results.set(line, entries.length ? { entries } : { detail: '폴더에 가져올 파일이 없어요.' });
       } catch (error) {
         results.set(line, {
           detail: error.name === 'NotFoundError' || error.name === 'TypeMismatchError'
@@ -612,6 +709,8 @@ pathsInput.addEventListener('input', () => {
   scheduleLookup();
 });
 baseInput.addEventListener('input', refresh);
+layout.addEventListener('change', refresh);
+separator.addEventListener('input', refresh);
 byId('reset').addEventListener('click', clearInputs);
 byId('sample').addEventListener('click', () => {
   clearInputs();
@@ -645,8 +744,11 @@ downloadButton.addEventListener('click', async () => {
   try {
     const zip = new window.JSZip();
     const dataByFile = new Map();
-    for (const { file, destination } of selected) {
-      if (!dataByFile.has(file)) dataByFile.set(file, await file.arrayBuffer());
+    for (const { file, destination, handle } of selected) {
+      if (!dataByFile.has(file)) {
+        const current = handle ? await handle.getFile() : file;
+        dataByFile.set(file, await current.arrayBuffer());
+      }
       zip.file(destination, dataByFile.get(file));
     }
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }, ({ percent }) => {

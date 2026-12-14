@@ -79,6 +79,12 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #paths-panel{margin-top:14px}
 .permission-notice{word-break:keep-all;color:#a5202d;background:#fff0f0;padding:8px 10px;border-radius:8px;font-size:13px;margin:0 0 10px}
 [data-theme=dark] .permission-notice{color:#ffc0c3;background:#451f2b}
+.path-chips{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;max-width:100%}
+.path-chip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;padding:3px 8px;border-radius:999px;background:var(--neutral-bg);color:var(--neutral)}
+.path-chip button{background:transparent;color:inherit;border:0;padding:0 3px;min-width:22px;min-height:22px;border-radius:50%}
+.path-chip button::before{content:"×";font-size:16px}
+.path-chip button:hover{background:var(--surface)}
+.path-undo{margin-left:6px;padding:2px 6px;min-height:24px}
 </style>
 </head>
 <body>
@@ -180,6 +186,7 @@ const folderPath = byId('folder-path');
 const folderStatus = byId('folder-status');
 const folderSupported = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
 let matches = [];
+const removedFolders = new Map();
 let duplicateNames = 0;
 let reading = false;
 let compressing = false;
@@ -313,6 +320,58 @@ function updateStepGuidance(blocked) {
   folderPath.setAttribute('aria-required', String(Boolean(needsPath)));
 }
 
+function visiblePathParts(parts, source, folderOnly) {
+  const removed = removedFolders.get(source);
+  return parts.map((label, index) => ({
+    label,
+    key: folderOnly || index < parts.length - 1 ? parts.slice(0, index + 1).join('/') : null,
+  })).filter(part => part.key === null || !removed?.has(part.key));
+}
+
+function renderPath(cell, item) {
+  const path = document.createElement('span');
+  path.className = 'path';
+  cell.append(path);
+  if (!item.chips?.length) path.textContent = item.destination;
+  else {
+    path.classList.add('path-chips');
+    for (const [index, part] of item.chips.entries()) {
+      if (index > 0) path.append('/');
+      const chip = document.createElement('span');
+      chip.className = 'path-chip';
+      chip.textContent = part.label;
+      path.append(chip);
+      if (part.key === null) continue;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `${item.name} ZIP 경로에서 ${part.label} 폴더 빼기`);
+      remove.addEventListener('click', () => {
+        const removed = removedFolders.get(item.source) ?? new Set();
+        removed.add(part.key);
+        removedFolders.set(item.source, removed);
+        const rowIndex = cell.parentElement.sectionRowIndex;
+        refresh();
+        byId('rows').rows[rowIndex]?.querySelector('.path-undo')?.focus();
+      });
+      chip.append(remove);
+    }
+    if (item.status === 'emptyFolder') path.append('/');
+  }
+  if (!removedFolders.has(item.source)) return;
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'btn path-undo';
+  undo.textContent = '복원';
+  undo.setAttribute('aria-label', `${item.name} ZIP 경로의 폴더 복원`);
+  undo.addEventListener('click', () => {
+    removedFolders.delete(item.source);
+    const rowIndex = cell.parentElement.sectionRowIndex;
+    refresh();
+    byId('rows').rows[rowIndex]?.querySelector('.path-chip button')?.focus();
+  });
+  cell.append(undo);
+}
+
 function refresh() {
   const pathText = sampleMode || folderPermission === 'granted' ? pathsInput.value : '';
   const results = [];
@@ -353,13 +412,15 @@ function refresh() {
         }
         parts = [folder, parts.at(-1)];
       }
+      const chips = file ? visiblePathParts(parts, source, false) : undefined;
+      if (chips) parts = chips.map(part => part.label);
       destination = parts.join('/');
       if (file && sources.has(source)) {
         results.push({ status: 'duplicate', name, destination, detail: '이미 추가한 경로예요.' });
         return;
       }
       if (file) sources.add(source);
-      results.push({ status: file ? 'matched' : 'missing', name, destination, file, parts, detail, handle });
+      results.push({ status: file ? 'matched' : 'missing', name, destination, file, parts, detail, handle, chips, source });
     } catch (error) {
       results.push({ status: 'invalid', name, destination, detail: error.message });
     }
@@ -372,15 +433,19 @@ function refresh() {
       const folder = found.emptyFolder;
       const path = base?.root ? folder.absolute ?? folder.path : folder.path;
       let destination = '—';
+      const source = 'folder:' + line;
+      let chips;
       let detail = '폴더 안에 담을 파일이 없어 ZIP에서 제외돼요.';
       try {
         if (baseError) throw baseError;
         const parts = outputParts(path, base, true);
-        destination = parts.length ? parts.join(flatten ? separator.value : '/') + '/' : 'ZIP 최상위';
+        const folders = flatten && parts.length ? [parts.join(separator.value)] : parts;
+        chips = visiblePathParts(folders, source, true);
+        destination = chips.length ? chips.map(part => part.label).join('/') + '/' : 'ZIP 최상위';
       } catch (error) {
         detail += ' ' + error.message;
       }
-      results.push({ status: 'emptyFolder', name: folder.name, destination, detail });
+      results.push({ status: 'emptyFolder', name: folder.name, destination, detail, chips, source });
       continue;
     }
     if (found?.entries?.length) {
@@ -458,10 +523,7 @@ function refresh() {
     row.insertCell().append(pill(item.status));
     row.insertCell().textContent = item.name;
     const destination = row.insertCell();
-    const pathText = document.createElement('span');
-    pathText.className = 'path';
-    pathText.textContent = item.destination;
-    destination.append(pathText);
+    renderPath(destination, item);
     if (item.detail) {
       const hint = document.createElement('div');
       hint.className = 'hint';
@@ -510,6 +572,7 @@ function addFiles(files) {
 }
 
 function clearInputs() {
+  removedFolders.clear();
   sampleMode = false;
   filesByName = new Map();
   manualPaths = new Map();
@@ -761,6 +824,7 @@ byId('connect-folder').addEventListener('click', async () => {
     const handle = await window.showDirectoryPicker({ mode: 'read', id: 'thepath-source' });
     const permission = await handle.queryPermission({ mode: 'read' });
     if (version !== folderSelectionVersion) return;
+    removedFolders.clear();
     linkedFolder = handle;
     folderPermission = permission;
     folderPath.value = '';
@@ -797,6 +861,7 @@ byId('grant-folder').addEventListener('click', async () => {
 byId('forget-folder').addEventListener('click', () => {
   folderSelectionVersion++;
   linkedFolder = null;
+  removedFolders.clear();
   folderPath.value = '';
   folderPermission = 'prompt';
   updateFolderStatus();

@@ -234,7 +234,7 @@ const statusStyles = {
   missing: ['파일 누락', 'warn'],
   extra: ['경로 없음', 'neutral'],
   duplicate: ['중복', 'neutral'],
-  emptyFolder: ['빈 폴더', 'neutral'],
+  emptyFolder: ['폴더 선택됨', 'neutral'],
   invalid: ['경로 오류', 'warn'],
 };
 
@@ -246,10 +246,10 @@ function pill(status, count) {
   return badge;
 }
 
-function outputParts(path, base) {
+function outputParts(path, base, folder = false) {
   if (!base?.segments.length || base.root) return relativePath(path, base);
   const positions = [];
-  for (let i = 0; i + base.segments.length < path.segments.length; i++) {
+  for (let i = 0; i + base.segments.length < path.segments.length + Number(folder); i++) {
     if (base.segments.every((part, offset) => part.toLowerCase() === path.segments[i + offset].toLowerCase())) {
       positions.push(i + base.segments.length);
     }
@@ -369,8 +369,18 @@ function refresh() {
     if (!line.trim()) continue;
     const found = linkedFiles.get(line);
     if (found?.emptyFolder) {
-      results.push({ status: 'emptyFolder', name: found.emptyFolder, destination: '—',
-        detail: '폴더를 찾았어요. 담을 파일이 없어 ZIP에서 제외돼요.' });
+      const folder = found.emptyFolder;
+      const path = base?.root ? folder.absolute ?? folder.path : folder.path;
+      let destination = '—';
+      let detail = '폴더 안에 담을 파일이 없어 ZIP에서 제외돼요.';
+      try {
+        if (baseError) throw baseError;
+        const parts = outputParts(path, base, true);
+        destination = parts.length ? parts.join(flatten ? separator.value : '/') + '/' : 'ZIP 최상위';
+      } catch (error) {
+        detail += ' ' + error.message;
+      }
+      results.push({ status: 'emptyFolder', name: folder.name, destination, detail });
       continue;
     }
     if (found?.entries?.length) {
@@ -660,13 +670,19 @@ function scheduleLookup() {
           parts = relativePath(path, base);
         }
         const entries = [];
-        const addEntry = async (fileHandle, relative) => {
-          const file = await fileHandle.getFile();
+        function entryPaths(relative) {
           const segments = relative.map(part => part.normalize('NFC'));
           const absolute = sameName && base.root ? { ...base, segments: [...base.segments, ...segments] } : undefined;
-          const key = segments.join('/');
-          entries.push({ file, handle: fileHandle, path: { ...path, root: '', segments: path.root ? [handle.name.normalize('NFC'), ...segments] : segments },
+          return {
+            path: { ...path, root: '', segments: path.root ? [handle.name.normalize('NFC'), ...segments] : segments },
             absolute,
+          };
+        }
+        const addEntry = async (fileHandle, relative) => {
+          const file = await fileHandle.getFile();
+          const paths = entryPaths(relative);
+          const key = relative.join('/');
+          entries.push({ file, handle: fileHandle, ...paths,
             key: 'linked:' + (base.windows ? key.toLowerCase() : key) });
         };
         async function scan(directory, prefix) {
@@ -679,8 +695,9 @@ function scheduleLookup() {
         }
         let directory = handle;
         for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
+        let selectedPath = [];
         if (!parts.length) {
-          await scan(directory, []);
+          await scan(directory, selectedPath);
         } else {
           const name = parts.at(-1);
           let selected;
@@ -694,11 +711,13 @@ function scheduleLookup() {
               selected = await directory.getDirectoryHandle(name);
             }
           }
-          const relative = [...parts.slice(0, -1), selected.name];
-          if (selected.kind === 'directory') await scan(selected, relative);
-          else await addEntry(selected, relative);
+          selectedPath = [...parts.slice(0, -1), selected.name];
+          if (selected.kind === 'directory') await scan(selected, selectedPath);
+          else await addEntry(selected, selectedPath);
         }
-        results.set(line, entries.length ? { entries } : { emptyFolder: parts.length ? parts.at(-1) : handle.name });
+        results.set(line, entries.length ? { entries } : {
+          emptyFolder: { name: selectedPath.at(-1) ?? handle.name, ...entryPaths(selectedPath) },
+        });
       } catch (error) {
         results.set(line, {
           detail: error.name === 'NotFoundError' || error.name === 'TypeMismatchError'

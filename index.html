@@ -76,11 +76,9 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #use-folder-suggestion{margin-top:8px}
 #folder-suggestion{overflow-wrap:anywhere;margin-top:4px}
 #download-help{flex-basis:100%}
-.source-choice{margin-bottom:16px}
-.source-choice .buttons{margin-top:10px}
-.source-choice [aria-pressed=true]{background:var(--tint);color:var(--primary);border-color:var(--primary)}
-#mode-help{margin-top:8px}
-#direct-panel{grid-column:1/-1}
+#paths-panel{margin-top:14px}
+.permission-notice{color:#a5202d;background:#fff0f0;padding:8px 10px;border-radius:8px;font-size:13px;margin:0 0 10px}
+[data-theme=dark] .permission-notice{color:#ffc0c3;background:#451f2b}
 </style>
 </head>
 <body>
@@ -101,17 +99,10 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
     <div><h1>경로 기반 ZIP 생성기</h1><p class="muted">경로를 붙여넣거나 파일을 직접 추가해 ZIP을 만들어요.</p></div>
     <div class="buttons flex flex-wrap"><a class="btn" href="./downloads/thepath-windows.exe" download><svg aria-hidden="true"><use href="#download"/></svg>Windows 앱 다운로드 (x64)</a><button class="btn accent" id="sample" type="button">샘플 데이터 채우기</button><button class="btn" id="reset" type="button">초기화</button></div>
   </div>
-  <section class="card source-choice" aria-labelledby="source-choice-title">
-    <h2 id="source-choice-title">1. 파일을 어떻게 추가할까요?</h2>
-    <div class="buttons">
-      <button class="btn" type="button" id="mode-paths" aria-pressed="false">경로 붙여넣기</button>
-      <button class="btn" type="button" id="mode-direct" aria-pressed="false">파일·폴더 직접 선택</button>
-    </div>
-    <p class="hint" id="mode-help" hidden></p>
-  </section>
-  <div class="grid-layout" id="source-panels" hidden>
-    <section id="permission-panel" class="card" aria-labelledby="upload-title" hidden>
-      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#upload"/></svg></span><h2 id="upload-title">2. 폴더 읽기 권한</h2></div>
+  <div class="grid-layout">
+    <section class="card" aria-labelledby="upload-title">
+      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#upload"/></svg></span><h2 id="upload-title">경로로 추가</h2></div>
+      <p id="permission-notice" class="permission-notice" aria-live="polite">경로로 파일을 추가하려면 상위 폴더를 한 번 연결해 주세요.</p>
       <div class="buttons">
         <button class="btn accent" id="connect-folder" type="button">폴더 읽기 권한 허용</button>
         <button class="btn" id="grant-folder" type="button" hidden>권한 다시 허용</button>
@@ -125,9 +116,14 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
         <button class="btn" id="use-folder-suggestion" type="button" hidden>경로 목록에서 찾은 경로 사용</button>
         <p class="hint" id="folder-suggestion" hidden></p>
       </div>
+      <div id="paths-panel">
+      <p id="path-help" class="hint step-help">선택한 폴더 안에 있는 파일이나 폴더의 경로를 한 줄에 하나씩 붙여넣으세요.</p>
+      <label for="paths-input">파일·폴더 경로 <span class="optional">한 줄에 하나씩</span></label>
+      <textarea class="field" id="paths-input" aria-describedby="path-help" spellcheck="false" placeholder="C:\program\pages\index.html&#10;C:\program\assets\style.css"></textarea>
+      </div>
     </section>
-    <section id="direct-panel" class="card" aria-labelledby="direct-title" hidden>
-      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#folder"/></svg></span><h2 id="direct-title">2. 파일·폴더 선택</h2></div>
+    <section class="card" aria-labelledby="direct-title">
+      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#folder"/></svg></span><h2 id="direct-title">파일·폴더 직접 추가</h2></div>
       <div class="drop" id="drop">
         <strong>파일 또는 폴더를 여기에 놓으세요</strong>
         <span class="hint">경로 없이 ZIP을 만들려면 여기에서 직접 추가하세요.</span>
@@ -137,16 +133,10 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
       <input id="folder-input" type="file" multiple webkitdirectory hidden>
       <p class="hint upload-summary" id="upload-summary" aria-live="polite">추가된 파일이 없어요.</p>
     </section>
-    <section id="paths-panel" class="card" aria-labelledby="path-title" hidden>
-      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#paths"/></svg></span><h2 id="path-title">3. 경로 붙여넣기</h2></div>
-      <p id="path-help" class="hint step-help">선택한 폴더 안에 있는 파일이나 폴더의 경로를 한 줄에 하나씩 붙여넣으세요.</p>
-      <label for="paths-input">파일·폴더 경로 <span class="optional">한 줄에 하나씩</span></label>
-      <textarea class="field" id="paths-input" aria-describedby="path-help" spellcheck="false" placeholder="C:\program\pages\index.html&#10;C:\program\assets\style.css"></textarea>
-    </section>
   </div>
   <section id="preview-panel" class="card preview" aria-labelledby="preview-title" hidden>
     <div class="preview-top">
-      <div class="card-title"><h2 id="preview-title">3. 확인하고 ZIP 저장</h2></div>
+      <div class="card-title"><h2 id="preview-title">확인하고 ZIP 저장</h2></div>
       <div class="pills" aria-live="polite" id="counts"></div>
     </div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="매칭 결과">
@@ -186,7 +176,6 @@ let lookupVersion = 0;
 let lookupTimer;
 let lookingUp = false;
 let sampleMode = false;
-let importMode = '';
 const folderPath = byId('folder-path');
 const folderStatus = byId('folder-status');
 const folderSupported = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
@@ -290,22 +279,16 @@ function folderSuggestion(lines) {
 }
 
 function updateStepGuidance(blocked) {
-  const lines = importMode === 'paths' ? inputPaths() : [];
-  const pathMode = importMode === 'paths';
+  const lines = inputPaths();
   const granted = Boolean(linkedFolder && folderPermission === 'granted');
-  byId('source-panels').hidden = !importMode && !sampleMode;
-  byId('permission-panel').hidden = !pathMode;
-  byId('direct-panel').hidden = importMode !== 'direct';
-  byId('paths-panel').hidden = !(pathMode && granted) && !sampleMode;
-  byId('preview-panel').hidden = !(pathMode && pathsInput.value.trim() && granted) && !(importMode === 'direct' && (reading || manualPaths.size || filesByName.size)) && !sampleMode;
-  byId('preview-title').textContent = (pathMode ? '4.' : importMode === 'direct' ? '3.' : '') + ' 확인하고 ZIP 저장';
-  byId('paths-panel').style.gridColumn = sampleMode ? '1/-1' : '';
-  byId('mode-paths').setAttribute('aria-pressed', String(pathMode));
-  byId('mode-direct').setAttribute('aria-pressed', String(importMode === 'direct'));
-  const modeHelp = byId('mode-help');
-  modeHelp.hidden = !pathMode || granted;
-  modeHelp.textContent = '브라우저가 파일을 찾을 수 있도록, 필요한 파일이 들어 있는 상위 폴더를 선택해 읽기 권한을 허용하세요.';
-  byId('folder-settings').hidden = !pathMode || !granted || !lines.some(path => path.root);
+  pathsInput.disabled = !granted && !sampleMode;
+  const notice = byId('permission-notice');
+  notice.hidden = granted;
+  notice.textContent = folderSupported
+    ? '경로로 파일을 추가하려면 공통 상위 폴더의 읽기 권한을 한 번 허용해 주세요. 예를 들어 바탕 화면의 a 폴더 아래라면 a를 선택하세요.'
+    : '이 브라우저에서는 경로로 가져오기를 사용할 수 없어요. 파일·폴더 직접 추가를 이용해 주세요.';
+  byId('preview-panel').hidden = !(pathsInput.value.trim() && granted) && !(reading || manualPaths.size || filesByName.size) && !sampleMode;
+  byId('folder-settings').hidden = !granted || !lines.some(path => path.root);
   const needsPath = linkedFolder && !folderPath.value.trim() && lines.some(path => path.root);
   const suggestion = folderSuggestion(lines);
   const suggestionButton = byId('use-folder-suggestion');
@@ -317,9 +300,9 @@ function updateStepGuidance(blocked) {
     [compressing, 'ZIP을 만드는 중이에요.'],
     [reading || lookingUp, '파일을 확인하는 중이에요.'],
     [blocked, '미리보기의 경로 충돌이나 대체 텍스트 오류를 확인하세요.'],
-    [lines.length && !linkedFolder && folderSupported, '경로만 입력한 경우 2단계에서 폴더 읽기 권한을 허용하세요.'],
-    [linkedFolder && folderPermission !== 'granted', '2단계에서 폴더 읽기 권한을 다시 허용하세요.'],
-    [needsPath, `2단계에 연결한 ‘${linkedFolder?.name}’ 폴더의 전체 경로를 입력하세요.`],
+    [lines.length && !linkedFolder && folderSupported, '경로만 입력한 경우 경로로 추가에서 폴더 읽기 권한을 허용하세요.'],
+    [linkedFolder && folderPermission !== 'granted', '경로로 추가에서 폴더 읽기 권한을 다시 허용하세요.'],
+    [needsPath, `연결한 ‘${linkedFolder?.name}’ 폴더의 전체 경로를 입력하세요.`],
     [matches.length > 0, `${matches.length}개 파일을 ZIP으로 저장할 수 있어요.`],
     [lines.length, '미리보기에서 파일을 찾지 못한 이유를 확인하세요.'],
   ];
@@ -329,14 +312,13 @@ function updateStepGuidance(blocked) {
 }
 
 function refresh() {
-  const pathText = sampleMode || (importMode === 'paths' && folderPermission === 'granted') ? pathsInput.value : '';
-  const directFiles = importMode === 'direct' || sampleMode ? filesByName : new Map();
-  const directPaths = importMode === 'direct' || sampleMode ? manualPaths : new Map();
+  const pathText = sampleMode || folderPermission === 'granted' ? pathsInput.value : '';
   const results = [];
   const listedNames = new Set();
   const sources = new Set();
+  const usedManualFiles = new Set();
   const folderCandidates = new Map();
-  for (const file of directPaths.values()) {
+  for (const file of manualPaths.values()) {
     const name = file.name.normalize('NFC');
     folderCandidates.set(name, folderCandidates.has(name) ? null : file);
   }
@@ -354,12 +336,12 @@ function refresh() {
     baseError = error;
   }
 
-  function addRow(path, file, detail, source, handle) {
+  function addRow(path, file, detail, source, handle, useBase = true) {
     const name = file?.name ?? path.segments.at(-1) ?? '—';
     let destination = path.segments.join('/');
     try {
       if (baseError) throw baseError;
-      let parts = outputParts(path, base);
+      let parts = outputParts(path, useBase ? base : undefined);
       if (!parts.length) throw new Error('ZIP에 담을 파일명이 없어요.');
       if (flatten && parts.length > 1) {
         const folder = parts.slice(0, -1).join(separator.value);
@@ -404,8 +386,9 @@ function refresh() {
       const destination = path.segments.join('/');
       let relative;
       try { relative = outputParts(path, base).join('/'); } catch { /* The preview reports this path error. */ }
-      const file = directPaths.get(destination) ?? directPaths.get(relative)
-        ?? (found ? undefined : directFiles.get(name) ?? folderCandidates.get(name));
+      const file = manualPaths.get(destination) ?? manualPaths.get(relative)
+        ?? (found ? undefined : filesByName.get(name) ?? folderCandidates.get(name));
+      if (file) usedManualFiles.add(file);
       const key = path.root + '/' + destination;
       addRow(path, file, file ? '' : found?.detail, path.windows ? key.toLowerCase() : key);
     } catch (error) {
@@ -413,10 +396,15 @@ function refresh() {
     }
   }
 
-  if (!pathText.trim()) {
-    for (const [path, file] of [...directPaths, ...directFiles]) {
+  if (!sampleMode || !pathText.trim()) {
+    for (const [path, file] of [...manualPaths, ...filesByName]) {
+      if (usedManualFiles.has(file)) continue;
       try {
-        addRow(parsePath(path), file, '', file);
+        const parsed = parsePath(path);
+        // A direct selection only supplies the chosen folder's relative path or a filename.
+        let useBase = true;
+        try { outputParts(parsed, base); } catch { useBase = false; }
+        addRow(parsed, file, '', file, undefined, useBase);
       } catch (error) {
         results.push({ status: 'invalid', name: file.name, destination: path, detail: error.message });
       }
@@ -440,8 +428,8 @@ function refresh() {
     }
   }
 
-  for (const [name] of directFiles) {
-    if (pathText.trim() && !listedNames.has(name)) results.push({ status: 'extra', name, destination: '—' });
+  for (const [name] of filesByName) {
+    if (sampleMode && pathText.trim() && !listedNames.has(name)) results.push({ status: 'extra', name, destination: '—' });
   }
 
   matches = results.filter((row) => row.status === 'matched');
@@ -477,7 +465,7 @@ function refresh() {
   byId('counts').replaceChildren(...Object.keys(counts)
     .filter((status) => !['invalid', 'duplicate'].includes(status) || counts[status])
     .map((status) => pill(status, counts[status])));
-  const manualCount = directFiles.size + directPaths.size;
+  const manualCount = filesByName.size + manualPaths.size;
   byId('upload-summary').textContent = manualCount
     ? `파일 ${manualCount}개 직접 추가됨${duplicateNames ? ` · 이름이 같은 파일 ${duplicateNames}개는 먼저 추가한 파일을 사용해요.` : ''}`
     : '추가된 파일이 없어요.';
@@ -506,7 +494,6 @@ function addFiles(files) {
 
 function clearInputs() {
   sampleMode = false;
-  importMode = '';
   filesByName = new Map();
   manualPaths = new Map();
   duplicateNames = 0;
@@ -641,7 +628,7 @@ function scheduleLookup() {
   clearTimeout(lookupTimer);
   const version = ++lookupVersion;
   linkedFiles = new Map();
-  lookingUp = Boolean(importMode === 'paths' && linkedFolder && folderPermission === 'granted' && pathsInput.value.trim());
+  lookingUp = Boolean(!sampleMode && linkedFolder && folderPermission === 'granted' && pathsInput.value.trim());
   updateFolderStatus();
   refresh();
   if (!lookingUp) return;
@@ -803,14 +790,6 @@ pathsInput.addEventListener('input', scheduleLookup);
 baseInput.addEventListener('input', refresh);
 layout.addEventListener('change', refresh);
 separator.addEventListener('input', refresh);
-for (const [id, mode] of [['mode-paths', 'paths'], ['mode-direct', 'direct']]) {
-  byId(id).addEventListener('click', () => {
-    if (sampleMode) clearInputs();
-    importMode = mode;
-    feedback.textContent = '';
-    scheduleLookup();
-  });
-}
 byId('reset').addEventListener('click', clearInputs);
 byId('sample').addEventListener('click', () => {
   clearInputs();

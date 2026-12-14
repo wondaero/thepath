@@ -71,6 +71,11 @@ td:nth-child(2){width:27%}
 svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 [hidden]{display:none!important}
 @media(max-width:720px){.wrap{width:calc(100% - 28px)}main{padding-top:26px}.hero{align-items:start;flex-direction:column}.grid-layout{grid-template-columns:1fr}th,td{padding-inline:11px}.footer,.preview-top{padding-inline:14px}}
+.step-help{margin:0 0 14px}
+#folder-help{margin-top:5px}
+#use-folder-suggestion{margin-top:8px}
+#folder-suggestion{overflow-wrap:anywhere;margin-top:4px}
+#download-help{flex-basis:100%}
 </style>
 </head>
 <body>
@@ -92,15 +97,8 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
     <div class="buttons flex flex-wrap"><a class="btn" href="./downloads/thepath-windows.exe" download><svg aria-hidden="true"><use href="#download"/></svg>Windows 앱 다운로드 (x64)</a><button class="btn accent" id="sample" type="button">샘플 데이터 채우기</button><button class="btn" id="reset" type="button">초기화</button></div>
   </div>
   <div class="grid-layout">
-    <section class="card" aria-labelledby="path-title">
-      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#paths"/></svg></span><h2 id="path-title">경로 목록</h2></div>
-      <label for="paths-input">파일·폴더 경로 <span class="optional">한 줄에 하나씩</span></label>
-      <textarea class="field" id="paths-input" spellcheck="false" placeholder="C:\program\pages\index.html&#10;C:\program\assets\style.css"></textarea>
-      <label for="base">ZIP에서 뺄 상위 경로 <span class="optional">선택 사항</span></label>
-      <input class="field" id="base" spellcheck="false" placeholder="예: program 또는 C:\program\">
-    </section>
     <section class="card" aria-labelledby="upload-title">
-      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#upload"/></svg></span><h2 id="upload-title">실제 파일 추가</h2></div>
+      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#upload"/></svg></span><h2 id="upload-title">1. 파일 가져오기</h2></div>
       <div class="buttons">
         <button class="btn accent" id="connect-folder" type="button">기준 폴더 연결</button>
         <button class="btn" id="grant-folder" type="button" hidden>권한 다시 허용</button>
@@ -110,31 +108,41 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
       <div id="folder-settings" hidden>
         <label for="folder-path">연결한 폴더의 전체 경로 <span class="optional">절대 경로를 붙여넣을 때</span></label>
         <input class="field" id="folder-path" spellcheck="false" placeholder="예: C:\program" aria-describedby="folder-help">
-        <p class="hint" id="folder-help">폴더의 전체 경로를 한 번 입력하세요. 연결 폴더 기준의 상대 경로도 사용할 수 있어요.</p>
+        <p class="hint" id="folder-help">탐색기에서 연결한 폴더를 열고 주소창의 전체 경로를 복사하세요. 상대 경로만 쓴다면 비워두세요.</p>
+        <button class="btn" id="use-folder-suggestion" type="button" hidden>경로 목록에서 찾은 경로 사용</button>
+        <p class="hint" id="folder-suggestion" hidden></p>
       </div>
       <div class="drop" id="drop">
         <strong>파일 또는 폴더를 여기에 놓으세요</strong>
-        <span class="hint">여러 파일을 한 번에 추가할 수 있어요.</span>
+        <span class="hint">경로 없이 ZIP을 만들려면 여기에서 직접 추가하세요.</span>
         <div class="buttons"><button class="btn" id="pick-files" type="button">파일 선택</button><button class="btn" id="pick-folder" type="button">폴더 선택</button></div>
       </div>
       <input id="files" type="file" multiple hidden>
       <input id="folder-input" type="file" multiple webkitdirectory hidden>
       <p class="hint upload-summary" id="upload-summary" aria-live="polite">추가된 파일이 없어요.</p>
     </section>
+    <section class="card" aria-labelledby="path-title">
+      <div class="card-title"><span class="section-icon"><svg aria-hidden="true"><use href="#paths"/></svg></span><h2 id="path-title">2. 경로 붙여넣기</h2></div>
+      <p id="path-help" class="hint step-help">기준 폴더를 연결한 뒤 경로를 한 줄에 하나씩 붙여넣으세요. 파일을 직접 추가했다면 이 단계는 건너뛸 수 있어요.</p>
+      <label for="paths-input">파일·폴더 경로 <span class="optional">한 줄에 하나씩</span></label>
+      <textarea class="field" id="paths-input" aria-describedby="path-help" spellcheck="false" placeholder="C:\program\pages\index.html&#10;C:\program\assets\style.css"></textarea>
+    </section>
   </div>
   <section class="card preview" aria-labelledby="preview-title">
     <div class="preview-top">
-      <div class="card-title"><h2 id="preview-title">매칭 미리보기</h2></div>
+      <div class="card-title"><h2 id="preview-title">3. 확인하고 ZIP 저장</h2></div>
       <div class="pills" aria-live="polite" id="counts"></div>
     </div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="매칭 결과">
       <table><thead><tr><th scope="col">상태</th><th scope="col">파일명</th><th scope="col">ZIP 내부 경로</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
     <div class="footer">
+      <div><label for="base">ZIP에서 뺄 상위 경로 <span class="optional">선택 사항</span></label><input class="field" id="base" spellcheck="false" placeholder="예: project"></div>
       <div><label for="zip-layout">ZIP 폴더 구조</label><select class="field" id="zip-layout"><option value="keep">경로 유지</option><option value="flat">한 폴더로 합치기</option></select></div>
       <div><label for="zip-separator">/ 대체 텍스트</label><input class="field" id="zip-separator" value=" " spellcheck="false"></div>
       <div class="download-name"><label for="zip-name">ZIP 파일명</label><input class="field" id="zip-name" spellcheck="false"></div>
-      <button id="download-button" type="button" class="btn primary"><svg aria-hidden="true"><use href="#download"/></svg><span>ZIP 다운로드</span></button>
+      <button id="download-button" aria-describedby="download-help" type="button" class="btn primary"><svg aria-hidden="true"><use href="#download"/></svg><span>ZIP 다운로드</span></button>
+      <p id="download-help" class="hint" role="status"></p>
     </div>
   </section>
   <p id="feedback" class="hint" role="status"></p>
@@ -243,6 +251,49 @@ function outputParts(path, base) {
     ? '같은 상위 폴더가 여러 번 나와요. 전체 경로를 입력해 주세요.'
     : '입력한 상위 폴더가 경로에 없어요.');
   return path.segments.slice(positions[0]);
+}
+
+function inputPaths() {
+  return pathsInput.value.split(/\r\n|\r|\n/).flatMap(line => {
+    try { return line.trim() ? [parsePath(line)] : []; } catch { return []; }
+  });
+}
+
+function folderSuggestion(lines) {
+  if (!linkedFolder || folderPath.value.trim() || !lines.some(path => path.root)) return '';
+  let candidates;
+  for (const path of lines.filter(path => path.root)) {
+    const paths = path.segments.flatMap((part, index) => {
+      if (part.toLowerCase() !== linkedFolder.name.toLowerCase()) return [];
+      return [path.root + (path.windows && path.root !== '//' ? '/' : '') + path.segments.slice(0, index + 1).join('/')];
+    });
+    candidates = candidates ? candidates.filter(candidate => paths.some(path => path.toLowerCase() === candidate.toLowerCase())) : paths;
+  }
+  return candidates?.length === 1 ? candidates[0] : '';
+}
+
+function updateStepGuidance(blocked) {
+  const lines = inputPaths();
+  const needsPath = linkedFolder && !folderPath.value.trim() && lines.some(path => path.root);
+  const suggestion = folderSuggestion(lines);
+  const suggestionButton = byId('use-folder-suggestion');
+  suggestionButton.hidden = !suggestion;
+  const suggestionText = byId('folder-suggestion');
+  suggestionText.hidden = !suggestion;
+  suggestionText.textContent = suggestion ? `연결한 폴더가 이 경로에 있으면 사용하세요. ${suggestion}` : '';
+  const messages = [
+    [compressing, 'ZIP을 만드는 중이에요.'],
+    [reading || lookingUp, '파일을 확인하는 중이에요.'],
+    [blocked, '미리보기의 경로 충돌이나 대체 텍스트 오류를 확인하세요.'],
+    [lines.length && !linkedFolder && folderSupported, '경로만 입력한 경우 1단계에서 기준 폴더를 연결하세요.'],
+    [linkedFolder && folderPermission !== 'granted', '1단계에서 폴더 읽기 권한을 다시 허용하세요.'],
+    [needsPath, `1단계에 연결한 ‘${linkedFolder?.name}’ 폴더의 전체 경로를 입력하세요.`],
+    [matches.length > 0, `${matches.length}개 파일을 ZIP으로 저장할 수 있어요.`],
+    [lines.length, '미리보기에서 파일을 찾지 못한 이유를 확인하거나, 1단계에서 파일을 직접 추가하세요.'],
+  ];
+  byId('download-help').textContent = messages.find(([applies]) => applies)?.[1]
+    ?? '1단계에서 파일을 추가하거나 폴더를 연결해 시작하세요.';
+  folderPath.setAttribute('aria-required', String(Boolean(needsPath)));
 }
 
 function refresh() {
@@ -397,6 +448,7 @@ function refresh() {
     : '추가된 파일이 없어요.';
   baseInput.setAttribute('aria-invalid', String(Boolean(baseError)));
   downloadButton.disabled = reading || lookingUp || compressing || blocked || !matches.length;
+  updateStepGuidance(blocked);
 }
 
 function addFiles(files) {
@@ -703,6 +755,14 @@ byId('forget-folder').addEventListener('click', () => {
 });
 folderPath.addEventListener('input', scheduleLookup);
 folderPath.addEventListener('change', rememberFolder);
+byId('use-folder-suggestion').addEventListener('click', () => {
+  const lines = inputPaths();
+  const suggestion = folderSuggestion(lines);
+  if (!suggestion) return;
+  folderPath.value = suggestion;
+  scheduleLookup();
+  rememberFolder();
+});
 
 pathsInput.addEventListener('input', () => {
   sampleMode = false;

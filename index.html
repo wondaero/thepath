@@ -292,7 +292,7 @@ function updateStepGuidance(blocked) {
   const suggestion = hasAbsolutePaths && granted ? folderSuggestion(lines) : '';
   const needsPath = granted && hasAbsolutePaths && !folderPath.value.trim() && !suggestion;
   const settings = byId('folder-settings');
-  settings.hidden = !granted || !hasAbsolutePaths;
+  settings.hidden = !granted || !hasAbsolutePaths || Boolean(suggestion);
   if (needsPath) settings.open = true;
   const suggestionText = byId('folder-suggestion');
   suggestionText.hidden = !suggestion;

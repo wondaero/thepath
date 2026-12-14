@@ -352,8 +352,8 @@ function renderPath(cell, item, bulkTargets) {
   if (!item.chips?.length) path.textContent = item.destination;
   else {
     path.classList.add('path-chips');
-    for (const [index, part] of item.chips.entries()) {
-      if (index > 0) path.append('/');
+    path.title = item.destination;
+    for (const part of item.chips) {
       const chip = document.createElement('span');
       chip.className = 'path-chip';
       chip.textContent = part.label;
@@ -375,7 +375,6 @@ function renderPath(cell, item, bulkTargets) {
       });
       chip.append(remove);
     }
-    if (item.status === 'emptyFolder') path.append('/');
   }
   if (!removedFolders.has(item.source)) return;
   const undo = document.createElement('button');

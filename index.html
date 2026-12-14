@@ -73,7 +73,7 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 @media(max-width:720px){.wrap{width:calc(100% - 28px)}main{padding-top:26px}.hero{align-items:start;flex-direction:column}.grid-layout{grid-template-columns:1fr}th,td{padding-inline:11px}.footer,.preview-top{padding-inline:14px}}
 .step-help{margin:0 0 14px}
 #folder-help{margin-top:5px}
-#use-folder-suggestion{margin-top:8px}
+#folder-settings summary{cursor:pointer;margin-bottom:6px}
 #folder-suggestion{overflow-wrap:anywhere;margin-top:4px}
 #download-help{flex-basis:100%}
 #paths-panel{margin-top:14px}
@@ -109,13 +109,13 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
         <button class="btn" id="forget-folder" type="button" hidden>연결 해제</button>
       </div>
       <p id="folder-status" class="hint upload-summary" aria-live="polite"></p>
-      <div id="folder-settings" hidden>
+      <p class="hint" id="folder-suggestion" hidden></p>
+      <details id="folder-settings" hidden>
+        <summary id="folder-settings-title">연결 경로 직접 지정</summary>
         <label for="folder-path">연결한 폴더의 전체 경로 <span class="optional">절대 경로를 붙여넣을 때</span></label>
         <input class="field" id="folder-path" spellcheck="false" placeholder="예: C:\program" aria-describedby="folder-help">
         <p class="hint" id="folder-help">탐색기에서 연결한 폴더를 열고 주소창의 전체 경로를 복사하세요. 상대 경로만 쓴다면 비워두세요.</p>
-        <button class="btn" id="use-folder-suggestion" type="button" hidden>경로 목록에서 찾은 경로 사용</button>
-        <p class="hint" id="folder-suggestion" hidden></p>
-      </div>
+      </details>
       <div id="paths-panel">
       <p id="path-help" class="hint step-help">선택한 폴더 안에 있는 파일이나 폴더의 경로를 한 줄에 하나씩 붙여넣으세요.</p>
       <label for="paths-input">파일·폴더 경로 <span class="optional">한 줄에 하나씩</span></label>
@@ -261,7 +261,7 @@ function outputParts(path, base) {
 
 function inputPaths() {
   return pathsInput.value.split(/\r\n|\r|\n/).flatMap(line => {
-    try { return line.trim() ? [parsePath(line)] : []; } catch { return []; }
+    try { return line.trim() ? [parsePath(line, false)] : []; } catch { return []; }
   });
 }
 
@@ -270,10 +270,10 @@ function folderSuggestion(lines) {
   let candidates;
   for (const path of lines.filter(path => path.root)) {
     const paths = path.segments.flatMap((part, index) => {
-      if (part.toLowerCase() !== linkedFolder.name.toLowerCase()) return [];
+      if (path.windows ? part.toLowerCase() !== linkedFolder.name.toLowerCase() : part !== linkedFolder.name) return [];
       return [path.root + (path.windows && path.root !== '//' ? '/' : '') + path.segments.slice(0, index + 1).join('/')];
     });
-    candidates = candidates ? candidates.filter(candidate => paths.some(path => path.toLowerCase() === candidate.toLowerCase())) : paths;
+    candidates = candidates ? candidates.filter(candidate => paths.some(value => path.windows ? value.toLowerCase() === candidate.toLowerCase() : value === candidate)) : paths;
   }
   return candidates?.length === 1 ? candidates[0] : '';
 }
@@ -288,14 +288,15 @@ function updateStepGuidance(blocked) {
     ? '경로로 파일을 추가하려면 공통 상위 폴더의 읽기 권한을 한 번 허용해 주세요. 예를 들어 바탕 화면의 a 폴더 아래라면 a를 선택하세요.'
     : '이 브라우저에서는 경로로 가져오기를 사용할 수 없어요. 파일·폴더 직접 추가를 이용해 주세요.';
   byId('preview-panel').hidden = !(pathsInput.value.trim() && granted) && !(reading || manualPaths.size || filesByName.size) && !sampleMode;
-  byId('folder-settings').hidden = !granted || !lines.some(path => path.root);
-  const needsPath = linkedFolder && !folderPath.value.trim() && lines.some(path => path.root);
-  const suggestion = folderSuggestion(lines);
-  const suggestionButton = byId('use-folder-suggestion');
-  suggestionButton.hidden = !suggestion;
+  const hasAbsolutePaths = !sampleMode && lines.some(path => path.root);
+  const suggestion = hasAbsolutePaths && granted ? folderSuggestion(lines) : '';
+  const needsPath = granted && hasAbsolutePaths && !folderPath.value.trim() && !suggestion;
+  const settings = byId('folder-settings');
+  settings.hidden = !granted || !hasAbsolutePaths;
+  if (needsPath) settings.open = true;
   const suggestionText = byId('folder-suggestion');
   suggestionText.hidden = !suggestion;
-  suggestionText.textContent = suggestion ? `연결한 폴더가 이 경로에 있으면 사용하세요. ${suggestion}` : '';
+  suggestionText.textContent = suggestion ? `연결 기준 자동 적용: ${suggestion}` : '';
   const messages = [
     [compressing, 'ZIP을 만드는 중이에요.'],
     [reading || lookingUp, '파일을 확인하는 중이에요.'],
@@ -369,7 +370,7 @@ function refresh() {
     if (found?.entries?.length) {
       for (const entry of found.entries) {
         listedNames.add(entry.file.name.normalize('NFC'));
-        const path = entry.path.root || !base?.root ? entry.path : entry.absolute ?? entry.path;
+        const path = base?.root ? entry.absolute ?? entry.path : entry.path;
         addRow(path, entry.file, '', entry.key, entry.handle);
       }
       if (!found.detail) continue;
@@ -636,13 +637,14 @@ function scheduleLookup() {
   lookupTimer = setTimeout(async () => {
     const results = new Map();
     const handle = linkedFolder;
+    const sourceBase = folderPath.value.trim() || folderSuggestion(inputPaths());
     const lines = new Set(pathsInput.value.split(/\r\n|\r|\n/).filter((line) => line.trim()));
     for (const line of lines) {
       if (version !== lookupVersion) return;
       try {
         const path = parsePath(line, false);
         let parts = path.segments;
-        const base = parsePath(folderPath.value, false);
+        const base = parsePath(sourceBase, false);
         const sameName = base.windows
           ? base.segments.at(-1)?.toLowerCase() === handle.name.toLowerCase()
           : base.segments.at(-1) === handle.name;
@@ -657,7 +659,8 @@ function scheduleLookup() {
           const segments = relative.map(part => part.normalize('NFC'));
           const absolute = sameName && base.root ? { ...base, segments: [...base.segments, ...segments] } : undefined;
           const key = segments.join('/');
-          entries.push({ file, handle: fileHandle, path: path.root ? absolute : { ...path, segments }, absolute,
+          entries.push({ file, handle: fileHandle, path: { ...path, root: '', segments: path.root ? [handle.name.normalize('NFC'), ...segments] : segments },
+            absolute,
             key: 'linked:' + (base.windows ? key.toLowerCase() : key) });
         };
         async function scan(directory, prefix) {
@@ -777,15 +780,6 @@ byId('forget-folder').addEventListener('click', () => {
 });
 folderPath.addEventListener('input', scheduleLookup);
 folderPath.addEventListener('change', rememberFolder);
-byId('use-folder-suggestion').addEventListener('click', () => {
-  const lines = inputPaths();
-  const suggestion = folderSuggestion(lines);
-  if (!suggestion) return;
-  folderPath.value = suggestion;
-  scheduleLookup();
-  rememberFolder();
-});
-
 pathsInput.addEventListener('input', scheduleLookup);
 baseInput.addEventListener('input', refresh);
 layout.addEventListener('change', refresh);

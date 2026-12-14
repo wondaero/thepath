@@ -81,9 +81,11 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 [data-theme=dark] .permission-notice{color:#ffc0c3;background:#451f2b}
 .path-chips{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;max-width:100%}
 .path-chip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;padding:3px 8px;border-radius:999px;background:var(--neutral-bg);color:var(--neutral)}
-.path-chip button{background:transparent;color:inherit;border:0;padding:0 3px;min-width:22px;min-height:22px;border-radius:50%}
-.path-chip button::before{content:"×";font-size:16px}
-.path-chip button:hover{background:var(--surface)}
+.path-chip button{display:grid;place-items:center;flex:none;width:24px;height:24px;padding:0;border:1px solid #e6a0a6;border-radius:50%;background:#fff0f0;color:#a5202d}
+.path-chip button::before{content:"×";font-size:17px;line-height:1;font-weight:700}
+.path-chip button:hover{background:#a5202d;border-color:#a5202d;color:#fff}
+[data-theme=dark] .path-chip button{background:#451f2b;border-color:#a9616a;color:#ffc0c3}
+[data-theme=dark] .path-chip button:hover{background:#ffc0c3;border-color:#ffc0c3;color:#451f2b}
 .path-undo{margin-left:6px;padding:2px 6px;min-height:24px}
 </style>
 </head>

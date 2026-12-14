@@ -140,7 +140,7 @@ svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
       <div class="pills" aria-live="polite" id="counts"></div>
     </div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="매칭 결과">
-      <table><thead><tr><th scope="col">상태</th><th scope="col">파일명</th><th scope="col">ZIP 내부 경로</th></tr></thead><tbody id="rows"></tbody></table>
+      <table><thead><tr><th scope="col">상태</th><th scope="col">파일·폴더명</th><th scope="col">ZIP 내부 경로</th></tr></thead><tbody id="rows"></tbody></table>
     </div>
     <div class="footer">
       <div><label for="base">ZIP에서 뺄 상위 경로 <span class="optional">선택 사항</span></label><input class="field" id="base" spellcheck="false" placeholder="예: project"></div>
@@ -234,6 +234,7 @@ const statusStyles = {
   missing: ['파일 누락', 'warn'],
   extra: ['경로 없음', 'neutral'],
   duplicate: ['중복', 'neutral'],
+  emptyFolder: ['빈 폴더', 'neutral'],
   invalid: ['경로 오류', 'warn'],
 };
 
@@ -367,6 +368,11 @@ function refresh() {
   for (const line of pathText.split(/\r\n|\r|\n/)) {
     if (!line.trim()) continue;
     const found = linkedFiles.get(line);
+    if (found?.emptyFolder) {
+      results.push({ status: 'emptyFolder', name: found.emptyFolder, destination: '—',
+        detail: '폴더를 찾았어요. 담을 파일이 없어 ZIP에서 제외돼요.' });
+      continue;
+    }
     if (found?.entries?.length) {
       for (const entry of found.entries) {
         listedNames.add(entry.file.name.normalize('NFC'));
@@ -434,7 +440,7 @@ function refresh() {
   }
 
   matches = results.filter((row) => row.status === 'matched');
-  const counts = { matched: 0, missing: 0, extra: 0, duplicate: 0, invalid: 0 };
+  const counts = { matched: 0, missing: 0, extra: 0, duplicate: 0, emptyFolder: 0, invalid: 0 };
   const body = document.createDocumentFragment();
   for (const item of results) {
     counts[item.status]++;
@@ -464,7 +470,7 @@ function refresh() {
   }
   byId('rows').replaceChildren(body);
   byId('counts').replaceChildren(...Object.keys(counts)
-    .filter((status) => !['invalid', 'duplicate'].includes(status) || counts[status])
+    .filter((status) => !['invalid', 'duplicate', 'emptyFolder'].includes(status) || counts[status])
     .map((status) => pill(status, counts[status])));
   const manualCount = filesByName.size + manualPaths.size;
   byId('upload-summary').textContent = manualCount
@@ -692,7 +698,7 @@ function scheduleLookup() {
           if (selected.kind === 'directory') await scan(selected, relative);
           else await addEntry(selected, relative);
         }
-        results.set(line, entries.length ? { entries } : { detail: '폴더에 가져올 파일이 없어요.' });
+        results.set(line, entries.length ? { entries } : { emptyFolder: parts.length ? parts.at(-1) : handle.name });
       } catch (error) {
         results.set(line, {
           detail: error.name === 'NotFoundError' || error.name === 'TypeMismatchError'
